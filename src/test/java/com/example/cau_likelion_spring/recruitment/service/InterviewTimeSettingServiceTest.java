@@ -50,7 +50,7 @@ class InterviewTimeSettingServiceTest {
     void 미리보기는_기간의_매일_시간_범위를_단위로_나눈_칸을_저장_없이_반환한다() {
         given(currentRoundFinder.find()).willReturn(notStartedRound());
 
-        InterviewTimeSettingResponse response = service.preview(request("10:00", "18:00", 120));
+        InterviewTimeSettingResponse response = service.preview(request("10:00", "18:00", 2));
 
         assertThat(response.getSlots()).extracting(InterviewTimesByDateResponse::getDate).containsExactly(START, END);
         List<InterviewTimesByDateResponse.TimeSlot> day = response.getSlots().get(0).getTimes();
@@ -68,10 +68,10 @@ class InterviewTimeSettingServiceTest {
         Round round = notStartedRound();
         given(currentRoundFinder.find()).willReturn(round);
 
-        service.saveSetting(request("10:00", "18:00", 120));
+        service.saveSetting(request("10:00", "18:00", 2));
 
         assertThat(round.getAbleStartDate()).isEqualTo(START);
-        assertThat(round.getTimeUnit()).isEqualTo(120);
+        assertThat(round.getTimeUnit()).isEqualTo(2);
         verify(interviewTimeRepository).deleteAllByRound(round);
         ArgumentCaptor<List<InterviewTime>> saved = ArgumentCaptor.forClass(List.class);
         verify(interviewTimeRepository).saveAll(saved.capture());
@@ -82,19 +82,34 @@ class InterviewTimeSettingServiceTest {
     }
 
     @Test
-    void 시간_범위가_단위로_나눠떨어지지_않으면_400() {
+    void 단위로_나눠떨어지지_않으면_앞에서부터_자르고_남는_시간은_짧은_마지막_칸이_된다() {
         given(currentRoundFinder.find()).willReturn(notStartedRound());
 
-        assertThatThrownBy(() -> service.saveSetting(request("10:00", "18:00", 180)))
-                .isInstanceOf(CustomException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING);
+        List<InterviewTimesByDateResponse.TimeSlot> day =
+                service.preview(request("10:00", "18:00", 3)).getSlots().get(0).getTimes();
+
+        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getTime)
+                .containsExactly(time("10:00"), time("13:00"), time("16:00"));
+        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getEndTime)
+                .containsExactly(time("13:00"), time("16:00"), time("18:00"));
+    }
+
+    @Test
+    void 자정_가까이_끝나도_마지막_칸의_끝은_하루_종료_시각이다() {
+        given(currentRoundFinder.find()).willReturn(notStartedRound());
+
+        List<InterviewTimesByDateResponse.TimeSlot> day =
+                service.preview(request("21:00", "23:30", 2)).getSlots().get(0).getTimes();
+
+        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getEndTime)
+                .containsExactly(time("23:00"), time("23:30"));
     }
 
     @Test
     void 종료_시각이_시작_시각보다_빠르면_400() {
         given(currentRoundFinder.find()).willReturn(notStartedRound());
 
-        assertThatThrownBy(() -> service.preview(request("18:00", "10:00", 60)))
+        assertThatThrownBy(() -> service.preview(request("18:00", "10:00", 1)))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING);
     }
@@ -107,7 +122,7 @@ class InterviewTimeSettingServiceTest {
                 .build();
         given(currentRoundFinder.find()).willReturn(round);
 
-        assertThatThrownBy(() -> service.saveSetting(request("10:00", "18:00", 120)))
+        assertThatThrownBy(() -> service.saveSetting(request("10:00", "18:00", 2)))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INTERVIEW_TIME_LOCKED);
         verify(interviewTimeRepository, never()).deleteAllByRound(any());
@@ -119,7 +134,7 @@ class InterviewTimeSettingServiceTest {
         given(currentRoundFinder.find()).willReturn(round);
         given(applicantInterviewTimeRepository.existsByInterviewTime_Round(round)).willReturn(true);
 
-        assertThatThrownBy(() -> service.saveSetting(request("10:00", "18:00", 120)))
+        assertThatThrownBy(() -> service.saveSetting(request("10:00", "18:00", 2)))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INTERVIEW_TIME_LOCKED);
     }

@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
 /**
  * 면접 가능 시간 설정 (운영자용, 7.6.3).
  * 운영자가 면접 가능 기간·하루 시간 범위·선택 단위를 정하면, 기간의 날짜마다 단위 칸(InterviewTime)을 만든다.
- * 예) 10:00~18:00, 120분 → 10-12, 12-14, 14-16, 16-18
+ * 앞 시간대부터 단위만큼 자르고, 끝에 단위보다 짧게 남는 시간도 그대로 마지막 칸으로 만든다.
+ * 예) 10:00~18:00, 2시간 → 10-12, 12-14, 14-16, 16-18 / 3시간 → 10-13, 13-16, 16-18
  * 지원자는 이 칸을 면접 가능 시간 조회 API(InterviewTimeService)로 받아 가능한 칸을 골라 제출한다.
  *
  * 저장할 때마다 회차의 기존 칸을 모두 지우고 다시 만든다. 그래서 지원자가 칸을 고를 수 있게 된 뒤
@@ -68,7 +69,7 @@ public class InterviewTimeSettingService {
                 .editable(isEditable(round))
                 .slots(startTimesByDate.entrySet().stream()
                         .map(entry -> InterviewTimesByDateResponse.ofPreview(
-                                entry.getKey(), entry.getValue(), request.timeUnit()))
+                                entry.getKey(), entry.getValue(), request.timeUnit(), request.ableEndTime()))
                         .toList())
                 .build();
     }
@@ -96,7 +97,8 @@ public class InterviewTimeSettingService {
 
     /**
      * 기간의 매일 시작 시각부터 단위 간격으로 칸 시작 일시를 만든다.
-     * 하루 시간 범위가 단위로 딱 나눠떨어져야 한다 (10~18시를 3시간 단위로는 나눌 수 없음 → 400).
+     * 앞에서부터 자르고, 끝에 단위보다 짧게 남는 시간도 마지막 칸으로 만든다 (10~18시, 3시간 → 10-13, 13-16, 16-18).
+     * 칸의 끝 시각은 저장하지 않고 응답에서 min(시작 + 단위, 하루 종료 시각)으로 계산한다.
      */
     private List<LocalDateTime> generateSlots(InterviewTimeSettingRequest request) {
         if (request.ableEndDate().isBefore(request.ableStartDate())) {
@@ -115,12 +117,7 @@ public class InterviewTimeSettingService {
         // 하루 안에서만 계산하도록 분 단위로 다룬다 (LocalTime.plusMinutes는 자정을 넘으면 0시로 돌아감)
         int dayStart = request.ableStartTime().toSecondOfDay() / 60;
         int dayEnd = request.ableEndTime().toSecondOfDay() / 60;
-        int unit = request.timeUnit();
-        if ((dayEnd - dayStart) % unit != 0) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING,
-                    "면접 가능 시간(" + request.ableStartTime() + "~" + request.ableEndTime()
-                            + ")이 선택 단위(" + unit + "분)로 나눠떨어지지 않습니다.");
-        }
+        int unit = request.timeUnit() * 60;
 
         List<LocalDateTime> slots = new ArrayList<>();
         for (LocalDate date = request.ableStartDate(); !date.isAfter(request.ableEndDate()); date = date.plusDays(1)) {
@@ -165,7 +162,8 @@ public class InterviewTimeSettingService {
                 .timeUnit(round.getTimeUnit())
                 .editable(isEditable(round))
                 .slots(timesByDate.entrySet().stream()
-                        .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(), round.getTimeUnit()))
+                        .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(),
+                                round.getTimeUnit(), round.getAbleEndTime()))
                         .toList())
                 .build();
     }

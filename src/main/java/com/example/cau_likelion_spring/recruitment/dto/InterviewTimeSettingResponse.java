@@ -21,7 +21,7 @@ public class InterviewTimeSettingResponse {
     private LocalTime ableStartTime;
     private LocalTime ableEndTime;
 
-    /** 선택 단위 (분) */
+    /** 선택 단위 (시간, 1~3) */
     private Integer timeUnit;
 
     /** 지금 수정할 수 있는지 (서류 접수 시작 후이거나 지원자가 시간을 고른 뒤면 false) */

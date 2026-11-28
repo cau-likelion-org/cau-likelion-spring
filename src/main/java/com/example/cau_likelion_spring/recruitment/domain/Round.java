@@ -65,15 +65,15 @@ public class Round extends BaseTimeEntity {
     /**
      * 면접 가능 시간 설정 (관리자가 백오피스에서 입력, 비어 있으면 미설정).
      * 모집공고에 안내하는 면접 일정(interviewStartDate~interviewDeadLine)과는 별개로,
-     * ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 timeUnit(분) 단위로 나눠 InterviewTime을 만든다.
-     * 예) 10:00~18:00, 120분 → 10-12, 12-14, 14-16, 16-18
+     * ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 앞에서부터 timeUnit(시간) 단위로 나눠 InterviewTime을 만든다.
+     * 예) 10:00~18:00, 2시간 → 10-12, 12-14, 14-16, 16-18 / 3시간 → 10-13, 13-16, 16-18 (남는 시간은 짧은 마지막 칸)
      */
     private LocalDate ableStartDate;
     private LocalDate ableEndDate;
     private LocalTime ableStartTime;
     private LocalTime ableEndTime;
 
-    /** 선택 단위 (분) */
+    /** 선택 단위 (시간, 1~3) */
     private Integer timeUnit;
 
     @Builder

@@ -20,7 +20,7 @@ public class InterviewTimeSettingController {
     private final InterviewTimeSettingService interviewTimeSettingService;
 
     @Operation(summary = "면접 가능 시간 설정 조회",
-            description = "현재 회차의 면접 가능 기간·하루 시간 범위·선택 단위(분)와 저장된 날짜×시간 격자를 반환합니다. "
+            description = "현재 회차의 면접 가능 기간·하루 시간 범위·선택 단위(시간)와 저장된 날짜×시간 격자를 반환합니다. "
                     + "설정 전이면 설정값은 null, slots는 빈 배열입니다. editable은 지금 수정할 수 있는지 여부입니다. "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
@@ -31,9 +31,9 @@ public class InterviewTimeSettingController {
 
     @Operation(summary = "면접 가능 시간 격자 미리보기",
             description = "설정값으로 지원자에게 보일 날짜×시간 격자를 계산해 반환합니다. 저장하지 않으므로 slots의 id는 null입니다. "
-                    + "ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 timeUnit(분) 단위로 나눕니다 "
-                    + "(예: 10:00~18:00, 120 → 10-12, 12-14, 14-16, 16-18). "
-                    + "시간 범위가 단위로 나눠떨어지지 않거나 기간이 31일을 넘으면 400입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+                    + "ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 앞에서부터 timeUnit(시간, 1·2·3) 단위로 나눕니다 "
+                    + "(예: 10:00~18:00, 2 → 10-12, 12-14, 14-16, 16-18 / 3 → 10-13, 13-16, 16-18, 남는 시간은 짧은 마지막 칸). "
+                    + "timeUnit이 1~3이 아니거나, 종료 시각이 시작 시각보다 빠르거나, 기간이 31일을 넘으면 400입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PostMapping("/preview")
     public ResponseEntity<InterviewTimeSettingResponse> preview(

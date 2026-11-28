@@ -38,7 +38,7 @@ public class InterviewTimeService {
                         Collectors.toList()));
 
         return timesByDate.entrySet().stream()
-                .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue()))
+                .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(), round.getTimeUnit()))
                 .toList();
     }
 }

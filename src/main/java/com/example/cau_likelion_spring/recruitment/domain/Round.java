@@ -8,7 +8,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 /**
  * 모집 회차 (= 모집공고).
@@ -60,6 +62,20 @@ public class Round extends BaseTimeEntity {
     /** ot **/
     private LocalDateTime otDate;
 
+    /**
+     * 면접 가능 시간 설정 (관리자가 백오피스에서 입력, 비어 있으면 미설정).
+     * 모집공고에 안내하는 면접 일정(interviewStartDate~interviewDeadLine)과는 별개로,
+     * ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 timeUnit(분) 단위로 나눠 InterviewTime을 만든다.
+     * 예) 10:00~18:00, 120분 → 10-12, 12-14, 14-16, 16-18
+     */
+    private LocalDate ableStartDate;
+    private LocalDate ableEndDate;
+    private LocalTime ableStartTime;
+    private LocalTime ableEndTime;
+
+    /** 선택 단위 (분) */
+    private Integer timeUnit;
+
     @Builder
     public Round(Generation generation, LocalDateTime startDate, LocalDateTime deadLine,
                  LocalDateTime interviewStartDate, LocalDateTime interviewDeadLine,
@@ -102,6 +118,16 @@ public class Round extends BaseTimeEntity {
         this.interviewStartDate = interviewStartDate;
         this.interviewDeadLine = interviewDeadLine;
         this.otDate = otDate;
+    }
+
+    /** 면접 가능 시간 설정 저장 (시간 칸 재생성은 InterviewTimeSettingService) */
+    public void updateInterviewTimeSetting(LocalDate ableStartDate, LocalDate ableEndDate,
+                                           LocalTime ableStartTime, LocalTime ableEndTime, Integer timeUnit) {
+        this.ableStartDate = ableStartDate;
+        this.ableEndDate = ableEndDate;
+        this.ableStartTime = ableStartTime;
+        this.ableEndTime = ableEndTime;
+        this.timeUnit = timeUnit;
     }
 
     public ResultPublishStatus getDocumentPublishStatus(LocalDateTime now) {

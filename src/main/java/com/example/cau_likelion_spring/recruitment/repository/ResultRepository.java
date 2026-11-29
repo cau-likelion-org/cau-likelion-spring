@@ -17,11 +17,17 @@ import java.util.Optional;
 
 public interface ResultRepository extends JpaRepository<Result, Long> {
 
-    /** 지원자의 결과 전체 삭제 (지원자 FK 또는 지원자의 지원서 FK로 걸린 행 모두, 지원자 삭제 시) */
+    /** 지원자들의 결과 전체 삭제 (지원자 FK 또는 지원자의 지원서 FK로 걸린 행 모두, 지원자 삭제·파기 시) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("delete from Result r where r.applicant = :applicant "
-            + "or r.application in (select a from Application a where a.applicant = :applicant)")
-    void deleteAllByApplicant(@Param("applicant") Applicant applicant);
+    @Query("delete from Result r where r.applicant in :applicants "
+            + "or r.application in (select a from Application a where a.applicant in :applicants)")
+    void deleteAllByApplicantIn(@Param("applicants") Collection<Applicant> applicants);
+
+    /** 해당 회차에서 면접(최종) 결과가 PASS인 지원자 id (파기 시점이 다른 합격자를 구분할 때) */
+    @Query("select r.application.applicant.id from Result r "
+            + "where r.application.roundPart.round = :round and r.finalResult = :finalResult")
+    List<Long> findApplicantIdsByFinalResult(@Param("round") Round round,
+                                            @Param("finalResult") ApplicationResult finalResult);
 
     /** 해당 지원서들의 결과 (결과는 지원서당 하나) */
     List<Result> findAllByApplicationIn(Collection<Application> applications);

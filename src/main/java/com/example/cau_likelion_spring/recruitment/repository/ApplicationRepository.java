@@ -40,8 +40,11 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     @EntityGraph(attributePaths = "roundPart")
     List<Application> findAllByRoundPart_Round(Round round);
 
-    /** 지원자의 지원서 전체 삭제 (지원자 삭제 시, 회차당 1개지만 회차 구분 없이 모두) */
+    /** 지원자들의 지원서 (지원자 삭제·파기 때 첨부 파일 URL을 모으기 위해) */
+    List<Application> findAllByApplicantIn(Collection<Applicant> applicants);
+
+    /** 지원자들의 지원서 전체 삭제 (지원자 삭제·파기 시, 회차당 1개지만 회차 구분 없이 모두) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("delete from Application a where a.applicant = :applicant")
-    void deleteAllByApplicant(@Param("applicant") Applicant applicant);
+    @Query("delete from Application a where a.applicant in :applicants")
+    void deleteAllByApplicantIn(@Param("applicants") Collection<Applicant> applicants);
 }

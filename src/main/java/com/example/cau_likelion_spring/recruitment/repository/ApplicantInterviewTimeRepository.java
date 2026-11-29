@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface ApplicantInterviewTimeRepository extends JpaRepository<ApplicantInterviewTime, Long> {
@@ -20,8 +21,8 @@ public interface ApplicantInterviewTimeRepository extends JpaRepository<Applican
     /** 해당 회차의 면접 가능 시간을 고른 지원자가 있는지 */
     boolean existsByInterviewTime_Round(Round round);
 
-    /** 지원자가 고른 면접 가능 시간 전체 삭제 (지원자 삭제 시) */
+    /** 지원자들이 고른 면접 가능 시간 전체 삭제 (지원자 삭제·파기 시) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("delete from ApplicantInterviewTime t where t.applicant = :applicant")
-    void deleteAllByApplicant(@Param("applicant") Applicant applicant);
+    @Query("delete from ApplicantInterviewTime t where t.applicant in :applicants")
+    void deleteAllByApplicantIn(@Param("applicants") Collection<Applicant> applicants);
 }

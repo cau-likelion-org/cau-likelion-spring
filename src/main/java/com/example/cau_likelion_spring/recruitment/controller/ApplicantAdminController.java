@@ -1,6 +1,7 @@
 package com.example.cau_likelion_spring.recruitment.controller;
 
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantSubmitStatus;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,5 +55,18 @@ public class ApplicantAdminController {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 submitStatuses, roundPartIds, documentResults, finalResults, keyword);
         return ResponseEntity.ok(applicantAdminService.getApplicants(condition));
+    }
+
+    @Operation(summary = "지원자 상세 조회 (백오피스)",
+            description = "현재 회차 지원자의 제출 내용을 반환합니다. applicantId는 전체 지원자 조회 API의 applicantId입니다. "
+                    + "제출 일시, 이름·전화번호·이메일, 1단계 정보(학번·학과·학년·이수 학기·학적·지원 경로·지원 파트·포탈 캡처 URL), "
+                    + "고른 면접 가능 시간(날짜별 묶음), 지원 파트의 2단계 문항과 답변 전체(문항 노출 순)를 함께 내려줍니다. "
+                    + "객관식 답변은 selectedOptions(고른 보기 id·내용)로, 나머지는 answer로 내려주며, 답하지 않은 선택 문항은 비어 있습니다. "
+                    + "현재 회차 지원자가 아니면 404 RECRUITMENT_APPLICANT_NOT_FOUND, "
+                    + "아직 지원서를 제출하지 않았으면 404 RECRUITMENT_APPLICATION_NOT_FOUND입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+    @GetMapping("/{applicantId:\\d+}")
+    public ResponseEntity<ApplicantDetailResponse> getApplicantDetail(@PathVariable Long applicantId) {
+        return ResponseEntity.ok(applicantAdminService.getApplicantDetail(applicantId));
     }
 }

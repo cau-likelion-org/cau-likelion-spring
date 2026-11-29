@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -87,5 +88,18 @@ public class ApplicantAdminController {
     public ResponseEntity<ApplicantProfileResponse> updateApplicantProfile(
             @PathVariable Long applicantId, @Valid @RequestBody ApplicantProfileUpdateRequest request) {
         return ResponseEntity.ok(applicantAdminService.updateApplicantProfile(applicantId, request));
+    }
+
+    @Operation(summary = "지원자 삭제 (백오피스)",
+            description = "현재 회차 지원자를 지원서와 계정까지 모두 삭제합니다 (되돌릴 수 없습니다). "
+                    + "결과·2단계 답변·고른 면접 가능 시간·지원서·계정(이름·이메일·전화번호·비밀번호)이 함께 지워지고, "
+                    + "포탈 캡처·파일 문항으로 올린 파일도 삭제됩니다. 지원서를 아직 내지 않은 계정도 삭제할 수 있고, "
+                    + "결과 공개 예약·공개 상태와 관계없이 삭제됩니다. 다시 지원하려면 이메일 인증부터 새로 가입해야 합니다. "
+                    + "현재 회차 지원자가 아니면 404 RECRUITMENT_APPLICANT_NOT_FOUND입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+    @DeleteMapping("/{applicantId:\\d+}")
+    public ResponseEntity<Void> deleteApplicant(@PathVariable Long applicantId) {
+        applicantAdminService.deleteApplicant(applicantId);
+        return ResponseEntity.noContent().build();
     }
 }

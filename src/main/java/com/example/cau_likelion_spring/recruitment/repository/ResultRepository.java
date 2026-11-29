@@ -1,10 +1,12 @@
 package com.example.cau_likelion_spring.recruitment.repository;
 
+import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicationResult;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ResultRepository extends JpaRepository<Result, Long> {
+
+    /** 지원자의 결과 전체 삭제 (지원자 FK 또는 지원자의 지원서 FK로 걸린 행 모두, 지원자 삭제 시) */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Result r where r.applicant = :applicant "
+            + "or r.application in (select a from Application a where a.applicant = :applicant)")
+    void deleteAllByApplicant(@Param("applicant") Applicant applicant);
 
     /** 해당 지원서들의 결과 (결과는 지원서당 하나) */
     List<Result> findAllByApplicationIn(Collection<Application> applications);

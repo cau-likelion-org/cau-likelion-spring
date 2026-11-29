@@ -2,12 +2,14 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
+import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -49,6 +52,7 @@ import java.util.stream.Collectors;
  *
  * 상세 조회는 제출한 지원서의 1단계 정보, 고른 면접 가능 시간, 지원 파트의 2단계 문항과 답변을 함께 보여준다.
  * 정보 수정은 이름·전화번호·이메일만 가능하고, 이메일은 로그인 이메일이라 회차 안에서 겹치면 안 된다.
+ * 삭제는 지원서와 계정을 모두 지운다 (결과 공개 상태와 관계없이 언제든 가능).
  */
 @Service
 @RequiredArgsConstructor
@@ -62,6 +66,7 @@ public class ApplicantAdminService {
     private final InterviewAnswerRepository interviewAnswerRepository;
     private final PartQuestionLoader partQuestionLoader;
     private final CurrentRoundFinder currentRoundFinder;
+    private final S3Uploader s3Uploader;
 
     /**
      * 현재 회차 지원자의 제출 내용 상세.
@@ -121,6 +126,46 @@ public class ApplicantAdminService {
             throw new CustomException(ErrorCode.RECRUITMENT_DUPLICATE_APPLICANT_EMAIL);
         }
         return ApplicantProfileResponse.from(applicant);
+    }
+
+    /**
+     * 현재 회차 지원자를 지원서·계정까지 모두 삭제한다 (되돌릴 수 없음, 결과 공개 상태와 관계없이 가능).
+     * FK 순서대로 결과 → 2단계 답변 → 고른 면접 가능 시간 → 지원서 → 계정을 지운다.
+     * 지원서를 아직 내지 않은 계정(작성 중·미제출)도 같은 방식으로 지운다.
+     * 포탈 캡처·파일 문항 답변의 S3 파일도 지운다 (다른 도메인과 같이 삭제 실패는 로그만 남기고 진행).
+     * 지원자 토큰은 id 기준이라 삭제 후에는 이 지원자로 API를 호출해도 지원자를 찾을 수 없다.
+     */
+    @Transactional
+    public void deleteApplicant(Long applicantId) {
+        Round round = currentRoundFinder.find();
+        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        List<String> uploadedFileUrls = findUploadedFileUrls(applicant, round);
+
+        resultRepository.deleteAllByApplicant(applicant);
+        interviewAnswerRepository.deleteAllByApplicant(applicant);
+        applicantInterviewTimeRepository.deleteAllByApplicant(applicant);
+        applicationRepository.deleteAllByApplicant(applicant);
+        applicantRepository.deleteById(applicant.getId());
+
+        uploadedFileUrls.forEach(s3Uploader::deleteByUrl);
+    }
+
+    /**
+     * 지원자가 올린 파일 URL (포탈 캡처 + 파일 문항 답변).
+     * S3Uploader.deleteByUrl은 URL의 경로를 그대로 키로 써서 지우므로, 우리 버킷 URL만 남긴다
+     * (제출 때도 버킷 URL만 받지만, 외부 URL이 섞여 있으면 같은 경로의 다른 파일을 지울 수 있어 한 번 더 거른다).
+     */
+    private List<String> findUploadedFileUrls(Applicant applicant, Round round) {
+        List<String> urls = new ArrayList<>();
+        applicationRepository.findByApplicantAndRoundPart_Round(applicant, round).ifPresent(application -> {
+            urls.add(application.getCapInfo());
+            interviewAnswerRepository.findAllByApplication(application).stream()
+                    .filter(answer -> answer.getInterviewQuestion() != null
+                            && answer.getInterviewQuestion().getType() == QuestionType.FILE)
+                    .map(InterviewAnswer::getAnswer)
+                    .forEach(urls::add);
+        });
+        return urls.stream().filter(s3Uploader::isBucketUrl).toList();
     }
 
     /** 현재 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */

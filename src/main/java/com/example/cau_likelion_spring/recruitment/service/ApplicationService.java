@@ -8,9 +8,12 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
+import com.example.cau_likelion_spring.recruitment.domain.RecruitmentFileType;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicationRequest;
+import com.example.cau_likelion_spring.recruitment.dto.UploadUrlRequest;
+import com.example.cau_likelion_spring.recruitment.dto.UploadUrlResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicationSubmitResponse;
 import com.example.cau_likelion_spring.recruitment.dto.FormOptionsResponse;
 import com.example.cau_likelion_spring.recruitment.dto.MyApplicationResponse;
@@ -27,9 +30,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URL;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -47,6 +52,7 @@ public class ApplicationService {
     private final PartQuestionLoader partQuestionLoader;
     private final AnswerValidator answerValidator;
     private final S3Uploader s3Uploader;
+    private final RecruitmentFileStorage recruitmentFileStorage;
 
     /**
      * 지원서 1단계 선택지(학년, 학적, 지원 경로, 현재 회차의 지원 파트)를 조회한다.
@@ -129,6 +135,49 @@ public class ApplicationService {
                 .toList());
 
         return ApplicationSubmitResponse.from(application);
+    }
+
+    /**
+     * 지원자 파일 업로드 출입증(presigned URL)을 발급한다.
+     * 서버는 파일을 받지 않고, 브라우저가 이 주소로 S3 임시 폴더에 직접 올린다.
+     *
+     * - 지금 제출할 수 있는 지원자만 발급 (제출 API와 같은 기간 기준: 접수 중이거나, 마감 후라도 폼 진입이 마감 전)
+     * - 이미 제출한 지원자는 발급하지 않음 (제출 후 수정 불가)
+     * - 확장자·형식·크기를 종류별 규칙으로 검사. 크기는 출입증으로 강제할 수 없어 제출 때 S3에서 다시 확인한다
+     */
+    public UploadUrlResponse createUploadUrl(Long applicantId, UploadUrlRequest request) {
+        LocalDateTime now = LocalDateTime.now();
+
+        Applicant applicant = applicantRepository.findById(applicantId)
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND));
+        Round round = currentRoundFinder.find();
+        validateSubmitTime(round, applicant, now);
+        if (applicationRepository.existsByApplicantAndRoundPart_Round(applicant, round)) {
+            throw new CustomException(ErrorCode.RECRUITMENT_ALREADY_APPLIED);
+        }
+
+        RecruitmentFileType type = request.getType();
+        String extension = RecruitmentFileType.extensionOf(request.getFileName());
+        if (!type.isAllowedExtension(extension)) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    type.getLabel() + "는 " + String.join(", ", type.getExtensions()) + " 파일만 올릴 수 있습니다.");
+        }
+        if (!type.isAllowedContentType(request.getContentType())) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    "지원하지 않는 파일 형식입니다. contentType=" + request.getContentType());
+        }
+        if (!type.isAllowedSize(request.getSize())) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    type.getLabel() + "는 " + (type.getMaxSize() / (1024 * 1024)) + "MB 이하만 올릴 수 있습니다.");
+        }
+
+        // 서명에 묶이는 형식은 부가 정보(charset 등)를 뗀 소문자 값으로 통일한다
+        String contentType = request.getContentType().split(";")[0].trim().toLowerCase(Locale.ROOT);
+        String key = recruitmentFileStorage.newTmpKey(round.getId(), applicant.getId(), extension.toLowerCase(Locale.ROOT));
+        URL uploadUrl = recruitmentFileStorage.createUploadUrl(key, contentType);
+
+        return new UploadUrlResponse(key, uploadUrl.toString(), contentType,
+                now.plus(RecruitmentFileStorage.UPLOAD_URL_TTL));
     }
 
     /**

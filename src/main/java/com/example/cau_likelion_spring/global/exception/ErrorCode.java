@@ -121,6 +121,7 @@ public enum ErrorCode {
     RECRUITMENT_PUBLISH_STATE_CONFLICT(HttpStatus.CONFLICT, "현재 결과 공개 상태에서는 처리할 수 없습니다."),
     RECRUITMENT_RESULT_LOCKED(HttpStatus.CONFLICT, "결과 공개 예약 중에는 수정할 수 없습니다. 예약을 취소한 후 수정해주세요."),
     RECRUITMENT_INVALID_FILE(HttpStatus.BAD_REQUEST, "업로드할 수 없는 파일입니다."),
+    RECRUITMENT_FILE_NOT_UPLOADED(HttpStatus.BAD_REQUEST, "파일이 업로드되지 않았습니다. 다시 올려주세요."),
 
     RECRUITMENT_APPLICATION_IN_PROGRESS(HttpStatus.CONFLICT, "이미 작성 중인 지원서가 있습니다."),
     RECRUITMENT_INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 유효하지 않습니다. 다시 인증해주세요."),

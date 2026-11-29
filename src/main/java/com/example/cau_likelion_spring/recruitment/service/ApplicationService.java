@@ -2,12 +2,12 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
-import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
+import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.RecruitmentFileType;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
@@ -28,7 +28,9 @@ import com.example.cau_likelion_spring.recruitment.repository.InterviewTimeRepos
 import com.example.cau_likelion_spring.recruitment.repository.RoundPartRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URL;
 import java.time.LocalDateTime;
@@ -51,8 +53,8 @@ public class ApplicationService {
     private final CurrentRoundFinder currentRoundFinder;
     private final PartQuestionLoader partQuestionLoader;
     private final AnswerValidator answerValidator;
-    private final S3Uploader s3Uploader;
     private final RecruitmentFileStorage recruitmentFileStorage;
+    private final TransactionTemplate transactionTemplate;
 
     /**
      * 지원서 1단계 선택지(학년, 학적, 지원 경로, 현재 회차의 지원 파트)를 조회한다.
@@ -78,14 +80,21 @@ public class ApplicationService {
     }
 
     /**
-     * 지원서를 제출한다 (7.4.1~7.4.3). 1단계 정보, 면접 가능 시간, 2단계 답변을 한 트랜잭션에 저장한다.
+     * 지원서를 제출한다 (7.4.1~7.4.3). 1단계 정보, 면접 가능 시간, 2단계 답변을 저장한다.
      * 지각 여부는 저장하지 않고 제출 일시와 마감 시각으로 계산한다.
      * 학번 중복은 DB 유니크 없이 조회로 막으므로, 거의 동시에 들어온 같은 학번은 둘 다 저장될 수 있다.
+     *
+     * 처리 순서 (S3 작업이 DB 연결을 오래 잡지 않도록 트랜잭션을 나눈다)
+     * ① 검증 (기간, 파트, 면접 시간, 중복, 답변)      ─ DB 읽기
+     * ② 파일 확인 → 임시 폴더에서 정식 폴더로 복사     ─ S3 (트랜잭션 밖)
+     * ③ 지원서·면접 시간·답변 저장                    ─ 짧은 트랜잭션
+     * ②는 성공했는데 ③이 실패하면 정식 폴더에 파일만 남는다 (드문 경우라 그대로 둔다).
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ApplicationSubmitResponse submit(Long applicantId, ApplicationRequest request) {
         LocalDateTime now = LocalDateTime.now();
 
+        // ① 검증
         Applicant applicant = applicantRepository.findById(applicantId)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND));
 
@@ -96,13 +105,66 @@ public class ApplicationService {
         List<InterviewTime> interviewTimes = findInterviewTimes(round, request.getInterviewTimeIds());
         validateNotDuplicated(round, applicant, request.getStudentNumber());
 
-        if (!s3Uploader.isBucketUrl(request.getCapInfo())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ANSWER, "포탈 캡처가 업로드된 파일 주소가 아닙니다.");
-        }
-
-        List<AnswerValidator.ValidatedAnswer> answers = answerValidator.validate(
+        List<AnswerValidator.ValidatedAnswer> validatedAnswers = answerValidator.validate(
                 partQuestionLoader.load(roundPart), request.getAnswers());
 
+        // ② 파일: 전부 확인한 뒤에 복사 (하나라도 잘못되면 아무것도 복사하지 않음)
+        String tmpDirectory = recruitmentFileStorage.tmpDirectory(round.getId(), applicant.getId());
+        String captureKey = request.getCapInfo().trim();
+        checkUploadedFile(RecruitmentFileType.CAPTURE, captureKey, tmpDirectory);
+        validatedAnswers.stream()
+                .filter(answer -> answer.type() == QuestionType.FILE)
+                .forEach(answer -> checkUploadedFile(RecruitmentFileType.PORTFOLIO, answer.value(), tmpDirectory));
+
+        String finalCaptureKey = moveToFinal(captureKey);
+        List<AnswerValidator.ValidatedAnswer> answers = validatedAnswers.stream()
+                .map(answer -> answer.type() == QuestionType.FILE
+                        ? answer.withValue(moveToFinal(answer.value()))
+                        : answer)
+                .toList();
+
+        // ③ 저장
+        return transactionTemplate.execute(status ->
+                save(applicant, round, roundPart, interviewTimes, answers, finalCaptureKey, request, now));
+    }
+
+    /**
+     * 지원자가 보낸 임시 파일 키를 확인한다.
+     * - 이번 회차·본인의 임시 폴더 파일인지 (남의 파일·엉뚱한 경로 차단)
+     * - 확장자가 종류별 규칙에 맞는지
+     * - S3에 실제로 올라갔는지, 실제 크기·형식이 규칙 안인지 (출입증으로는 크기를 강제할 수 없어서 여기서 확인)
+     */
+    private void checkUploadedFile(RecruitmentFileType type, String key, String tmpDirectory) {
+        if (!key.startsWith(tmpDirectory) || key.contains("..")
+                || key.substring(tmpDirectory.length()).contains("/")) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    type.getLabel() + " 파일 키가 올바르지 않습니다. 업로드 주소를 다시 발급받아 올려주세요.");
+        }
+        if (!type.isAllowedExtension(RecruitmentFileType.extensionOf(key))) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    type.getLabel() + "는 " + String.join(", ", type.getExtensions()) + " 파일만 올릴 수 있습니다.");
+        }
+
+        RecruitmentFileStorage.FileInfo info = recruitmentFileStorage.getFileInfo(key)
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_FILE_NOT_UPLOADED,
+                        type.getLabel() + " 파일이 업로드되지 않았습니다. 다시 올려주세요."));
+        if (!type.isAllowedSize(info.size()) || !type.isAllowedContentType(info.contentType())) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
+                    type.getLabel() + " 파일의 형식이나 크기가 올바르지 않습니다.");
+        }
+    }
+
+    /** 임시 폴더 → 정식 폴더로 복사하고 정식 키를 돌려준다 (임시 파일은 수명 주기 규칙으로 자동 삭제) */
+    private String moveToFinal(String tmpKey) {
+        String finalKey = recruitmentFileStorage.toFinalKey(tmpKey);
+        recruitmentFileStorage.copy(tmpKey, finalKey);
+        return finalKey;
+    }
+
+    private ApplicationSubmitResponse save(Applicant applicant, Round round, RoundPart roundPart,
+                                           List<InterviewTime> interviewTimes,
+                                           List<AnswerValidator.ValidatedAnswer> answers,
+                                           String captureKey, ApplicationRequest request, LocalDateTime now) {
         Application application = applicationRepository.save(Application.builder()
                 .applicant(applicant)
                 .roundPart(roundPart)
@@ -111,7 +173,7 @@ public class ApplicationService {
                 .grade(request.getGrade())
                 .semester(request.getSemester())
                 .enrollment(request.getEnrollment())
-                .capInfo(request.getCapInfo())
+                .capInfo(captureKey)
                 .source(request.getSource())
                 .submitAt(now)
                 .build());

@@ -2,6 +2,8 @@ package com.example.cau_likelion_spring.recruitment.controller;
 
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantSubmitStatus;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileUpdateRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
@@ -9,11 +11,14 @@ import com.example.cau_likelion_spring.recruitment.service.ApplicantAdminService
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,5 +73,19 @@ public class ApplicantAdminController {
     @GetMapping("/{applicantId:\\d+}")
     public ResponseEntity<ApplicantDetailResponse> getApplicantDetail(@PathVariable Long applicantId) {
         return ResponseEntity.ok(applicantAdminService.getApplicantDetail(applicantId));
+    }
+
+    @Operation(summary = "지원자 정보 수정 (백오피스)",
+            description = "현재 회차 지원자의 이름·전화번호·이메일을 수정합니다 (세 값 모두 보내야 하며 통째로 덮어씁니다). "
+                    + "형식은 계정 생성과 같습니다: 이름 10자 이하, 전화번호는 하이픈 없이 01로 시작하는 10~11자리, 이메일 100자 이하. "
+                    + "이메일은 로그인 이메일이라 함께 바뀌며 소문자로 저장됩니다. 다음 로그인·비밀번호 재설정부터 새 이메일을 쓰고, "
+                    + "이미 로그인한 지원자의 토큰은 그대로 유효합니다. "
+                    + "같은 회차의 다른 지원자가 쓰는 이메일이면 409 RECRUITMENT_DUPLICATE_APPLICANT_EMAIL, "
+                    + "현재 회차 지원자가 아니면 404 RECRUITMENT_APPLICANT_NOT_FOUND입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+    @PutMapping("/{applicantId:\\d+}")
+    public ResponseEntity<ApplicantProfileResponse> updateApplicantProfile(
+            @PathVariable Long applicantId, @Valid @RequestBody ApplicantProfileUpdateRequest request) {
+        return ResponseEntity.ok(applicantAdminService.updateApplicantProfile(applicantId, request));
     }
 }

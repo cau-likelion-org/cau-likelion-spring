@@ -105,6 +105,7 @@ public enum ErrorCode {
     RECRUITMENT_ROUND_PART_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 정원이 등록된 파트입니다."),
     RECRUITMENT_DUPLICATE_PART_HEAD_COUNT(HttpStatus.BAD_REQUEST, "같은 파트의 정원이 중복으로 요청되었습니다."),
     RECRUITMENT_APPLICANT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 지원자입니다."),
+    RECRUITMENT_DUPLICATE_APPLICANT_EMAIL(HttpStatus.CONFLICT, "이번 회차에 같은 이메일로 가입한 지원자가 있습니다."),
     RECRUITMENT_NOT_IN_APPLY_PERIOD(HttpStatus.BAD_REQUEST, "지원서 접수 기간이 아닙니다."),
     RECRUITMENT_INVALID_INTERVIEW_TIME(HttpStatus.BAD_REQUEST, "선택할 수 없는 면접 가능 시간입니다."),
     RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING(HttpStatus.BAD_REQUEST, "면접 가능 시간 설정값이 올바르지 않습니다."),

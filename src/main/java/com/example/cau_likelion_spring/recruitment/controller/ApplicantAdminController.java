@@ -95,8 +95,9 @@ public class ApplicantAdminController {
                     + "결과·2단계 답변·고른 면접 가능 시간·지원서·계정(이름·이메일·전화번호·비밀번호)이 함께 지워지고, "
                     + "포탈 캡처·파일 문항으로 올린 파일도 삭제됩니다. 지원서를 아직 내지 않은 계정도 삭제할 수 있고, "
                     + "결과 공개 예약·공개 상태와 관계없이 삭제됩니다. 다시 지원하려면 이메일 인증부터 새로 가입해야 합니다. "
-                    + "현재 회차 지원자가 아니면 404 RECRUITMENT_APPLICANT_NOT_FOUND입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+                    + "현재 회차 지원자가 아니면 404 RECRUITMENT_APPLICANT_NOT_FOUND입니다. "
+                    + "되돌릴 수 없는 작업이라 ADMIN 권한만 가능합니다 (PRESIDENT 불가).")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{applicantId:\\d+}")
     public ResponseEntity<Void> deleteApplicant(@PathVariable Long applicantId) {
         applicantAdminService.deleteApplicant(applicantId);

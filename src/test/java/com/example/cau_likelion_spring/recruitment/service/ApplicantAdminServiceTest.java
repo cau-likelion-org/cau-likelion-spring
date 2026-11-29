@@ -7,6 +7,8 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicationResult;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
@@ -32,6 +34,8 @@ class ApplicantAdminServiceTest {
 
     /** 접수 마감 전인 회차 (미제출 = 작성 중) */
     private static final LocalDateTime DEADLINE = LocalDateTime.now().plusDays(1).withNano(0);
+
+    private static final ApplicantSearchCondition NO_FILTER = new ApplicantSearchCondition(null, null, null, null, null);
 
     @Mock
     private ApplicantRepository applicantRepository;
@@ -67,7 +71,7 @@ class ApplicantAdminServiceTest {
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(lateApplication, onTimeApplication));
         given(resultRepository.findAllByApplicationIn(any())).willReturn(List.of(onTimeResult));
 
-        List<ApplicantSummaryResponse> response = service.getApplicants();
+        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER);
 
         assertThat(response).extracting(ApplicantSummaryResponse::name).containsExactly("작성중", "정시", "지각");
         assertThat(response).extracting(ApplicantSummaryResponse::submitStatus).containsExactly(
@@ -97,7 +101,7 @@ class ApplicantAdminServiceTest {
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "가입만")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
 
-        List<ApplicantSummaryResponse> response = service.getApplicants();
+        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER);
 
         assertThat(response).singleElement()
                 .extracting(ApplicantSummaryResponse::submitStatus).isEqualTo(ApplicantSubmitStatus.IN_PROGRESS);
@@ -111,8 +115,73 @@ class ApplicantAdminServiceTest {
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "미제출")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
 
-        assertThat(service.getApplicants()).singleElement()
+        assertThat(service.getApplicants(NO_FILTER)).singleElement()
                 .extracting(ApplicantSummaryResponse::submitStatus).isEqualTo(ApplicantSubmitStatus.NOT_SUBMITTED);
+    }
+
+    @Test
+    void 필터_안의_값은_OR_필터끼리는_AND로_거른다() {
+        givenThreeApplicants();
+
+        // 제출 상태(정상 OR 지각) AND 서류 결과 미입력 → 지각 제출자만
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(
+                List.of(ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.LATE_SUBMITTED),
+                null, List.of(ApplicantResultFilter.NOT_ENTERED), null, null);
+
+        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
+    }
+
+    @Test
+    void 파트_id로_거르면_미제출_지원자는_빠진다() {
+        givenThreeApplicants();
+
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(null, List.of(5L), null, null, null);
+
+        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+    }
+
+    @Test
+    void 검색어는_이름_또는_학번에_포함되면_찾는다() {
+        givenThreeApplicants();
+
+        assertThat(service.getApplicants(keyword(" 작성 "))).extracting(ApplicantSummaryResponse::name).containsExactly("작성중");
+        assertThat(service.getApplicants(keyword("20240003"))).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
+        assertThat(service.getApplicants(keyword("2024000"))).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+    }
+
+    @Test
+    void 면접_결과_필터는_결과_값으로_거른다() {
+        givenThreeApplicants();
+
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(
+                null, null, null, List.of(ApplicantResultFilter.HOLD, ApplicantResultFilter.FAIL), null);
+
+        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
+    }
+
+    private ApplicantSearchCondition keyword(String keyword) {
+        return new ApplicantSearchCondition(null, null, null, null, keyword);
+    }
+
+    /** 작성중(미제출), 정시(파트 5, 서류 PASS·면접 HOLD), 지각(파트 5, 결과 없음) */
+    private void givenThreeApplicants() {
+        Round round = Round.builder().deadLine(DEADLINE).build();
+        RoundPart backend = RoundPart.builder().round(round).part("백엔드").headCount(10).build();
+        ReflectionTestUtils.setField(backend, "id", 5L);
+        Applicant inProgress = applicant(1L, round, "작성중");
+        Applicant onTime = applicant(2L, round, "정시");
+        Applicant late = applicant(3L, round, "지각");
+        Application onTimeApplication = application(20L, onTime, backend, DEADLINE);
+        Application lateApplication = application(30L, late, backend, DEADLINE.plusMinutes(1));
+        Result onTimeResult = Result.builder()
+                .application(onTimeApplication).applicant(onTime)
+                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
+                .build();
+
+        given(currentRoundFinder.find()).willReturn(round);
+        given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(inProgress, onTime, late));
+        given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(onTimeApplication, lateApplication));
+        given(resultRepository.findAllByApplicationIn(any())).willReturn(List.of(onTimeResult));
     }
 
     private Applicant applicant(Long id, Round round, String name) {

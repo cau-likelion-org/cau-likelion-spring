@@ -31,6 +31,9 @@ public record ApplicantSummaryResponse(
         @Schema(description = "학과 (미제출이면 null)", example = "소프트웨어학부")
         String department,
 
+        @Schema(description = "지원 파트 id (미제출이면 null). 파트 필터에 쓰는 id", example = "2")
+        Long roundPartId,
+
         @Schema(description = "지원 파트 (미제출이면 null)", example = "백엔드")
         String part,
 
@@ -63,6 +66,7 @@ public record ApplicantSummaryResponse(
                 applicant.getName(),
                 application == null ? null : application.getStudentNumber(),
                 application == null ? null : application.getDepartment(),
+                application == null ? null : application.getRoundPart().getId(),
                 application == null ? null : application.getRoundPart().getPart(),
                 applicant.getEmail(),
                 applicant.getPhone(),

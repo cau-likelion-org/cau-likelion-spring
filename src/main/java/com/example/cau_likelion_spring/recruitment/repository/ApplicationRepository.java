@@ -4,6 +4,7 @@ import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
@@ -31,4 +32,8 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     /** 해당 회차에 제출된 지원서 */
     Optional<Application> findByIdAndRoundPart_Round(Long id, Round round);
+
+    /** 해당 회차에 제출된 지원서 전체 (지원 파트를 함께 조회) */
+    @EntityGraph(attributePaths = "roundPart")
+    List<Application> findAllByRoundPart_Round(Round round);
 }

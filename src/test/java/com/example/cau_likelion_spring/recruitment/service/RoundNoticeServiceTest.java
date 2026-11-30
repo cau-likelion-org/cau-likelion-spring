@@ -2,6 +2,8 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.organization.domain.Generation;
+import com.example.cau_likelion_spring.organization.domain.GenerationStatus;
 import com.example.cau_likelion_spring.recruitment.domain.ResultPublishStatus;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.RoundNoticeRequest;
@@ -17,11 +19,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyLong;
 
 @ExtendWith(MockitoExtension.class)
 class RoundNoticeServiceTest {
@@ -64,6 +70,36 @@ class RoundNoticeServiceTest {
     }
 
     @Test
+    void 응답에_회차에_연결된_기수_번호를_내려준다() {
+        Round round = roundWithGeneration(15);
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        assertThat(service.getCurrentNotice().generation()).isEqualTo(15);
+    }
+
+    @Test
+    void 기수가_연결되지_않은_회차면_기수는_null이다() {
+        Round round = Round.builder().build();
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        assertThat(service.getCurrentNotice().generation()).isNull();
+    }
+
+    @Test
+    void 수정은_FAQ_삭제로_컨텍스트가_비워져도_기수를_쓸_수_있게_기수와_함께_조회한다() {
+        Round round = roundWithGeneration(15);
+        given(roundRepository.findWithGenerationById(1L)).willReturn(Optional.of(round));
+        given(roundFaqRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));
+
+        RoundNoticeResponse response = service.updateNotice(1L, request(INTERVIEW_END, FINAL_RESULT, OT));
+
+        assertThat(response.generation()).isEqualTo(15);
+        verify(roundRepository, never()).findById(anyLong());
+    }
+
+    @Test
     void 최종_결과발표가_면접_종료보다_빠르거나_같으면_400() {
         assertThatThrownBy(() -> service.createNotice(request(INTERVIEW_END, INTERVIEW_END, OT)))
                 .isInstanceOf(CustomException.class)
@@ -77,6 +113,13 @@ class RoundNoticeServiceTest {
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("OT 일시는 최종 결과발표 일시 이후")
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
+    }
+
+    private Round roundWithGeneration(int number) {
+        Generation generation = Generation.builder().number(number).year(2027).status(GenerationStatus.BEFORE_ACTIVITY).build();
+        Round round = Round.builder().generation(generation).build();
+        ReflectionTestUtils.setField(round, "id", 1L);
+        return round;
     }
 
     private RoundNoticeRequest request(LocalDateTime interviewEnd, LocalDateTime finalResult, LocalDateTime ot) {

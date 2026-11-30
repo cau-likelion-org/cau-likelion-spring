@@ -12,6 +12,8 @@ public record RoundNoticeResponse(
 
         @Schema(description = "모집 회차 id (수정 API 경로에 사용)")
         Long roundId,
+        @Schema(description = "모집 기수 번호 (회차에 연결된 기수, 없으면 null)", example = "15")
+        Integer generation,
 
         @Schema(description = "서류접수 시작일시")
         LocalDateTime startDate,
@@ -40,6 +42,7 @@ public record RoundNoticeResponse(
     public static RoundNoticeResponse of(Round round, List<FAQ> faqs) {
         return new RoundNoticeResponse(
                 round.getId(),
+                round.getGeneration() == null ? null : round.getGeneration().getNumber(),
                 round.getStartDate(),
                 round.getDeadLine(),
                 round.getDocumentResultDate(),

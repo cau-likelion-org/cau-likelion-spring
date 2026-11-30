@@ -66,7 +66,8 @@ public class RoundNoticeService {
     public RoundNoticeResponse updateNotice(Long roundId, RoundNoticeRequest request) {
         validateSchedule(request);
 
-        Round round = roundRepository.findById(roundId)
+        // 아래 deleteAllByRound가 영속성 컨텍스트를 비우므로, 응답에 쓰는 기수를 함께 불러둔다 (지연 로딩 실패 방지)
+        Round round = roundRepository.findWithGenerationById(roundId)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND,
                         "존재하지 않는 모집 회차입니다. roundId=" + roundId));
 

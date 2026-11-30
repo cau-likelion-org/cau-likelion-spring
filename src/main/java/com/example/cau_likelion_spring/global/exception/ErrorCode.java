@@ -107,6 +107,8 @@ public enum ErrorCode {
     RECRUITMENT_APPLICANT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 지원자입니다."),
     RECRUITMENT_NOT_IN_APPLY_PERIOD(HttpStatus.BAD_REQUEST, "지원서 접수 기간이 아닙니다."),
     RECRUITMENT_INVALID_INTERVIEW_TIME(HttpStatus.BAD_REQUEST, "선택할 수 없는 면접 가능 시간입니다."),
+    RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING(HttpStatus.BAD_REQUEST, "면접 가능 시간 설정값이 올바르지 않습니다."),
+    RECRUITMENT_INTERVIEW_TIME_LOCKED(HttpStatus.CONFLICT, "서류 접수가 시작된 후에는 면접 가능 시간을 수정할 수 없습니다."),
     RECRUITMENT_ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 지원 내역이 있습니다."),
     RECRUITMENT_DUPLICATE_STUDENT_NUMBER(HttpStatus.CONFLICT, "이미 지원 내역이 있는 학번입니다."),
     RECRUITMENT_INVALID_ANSWER(HttpStatus.BAD_REQUEST, "지원서 답변이 올바르지 않습니다."),

@@ -13,4 +13,7 @@ public interface ApplicantInterviewTimeRepository extends JpaRepository<Applican
     /** 지원자가 해당 회차에서 고른 면접 가능 시간 (면접 시간을 함께 조회) */
     @EntityGraph(attributePaths = "interviewTime")
     List<ApplicantInterviewTime> findAllByApplicantAndInterviewTime_Round(Applicant applicant, Round round);
+
+    /** 해당 회차의 면접 가능 시간을 고른 지원자가 있는지 */
+    boolean existsByInterviewTime_Round(Round round);
 }

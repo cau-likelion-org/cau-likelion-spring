@@ -62,6 +62,16 @@ public class Applicant extends BaseTimeEntity {
         this.formEnteredAt = formEnteredAt;
     }
 
+    /**
+     * 운영자가 이름·전화번호·이메일을 수정한다 (백오피스).
+     * 로그인·비밀번호 재설정은 이메일로 계정을 찾으므로, 이메일을 바꾸면 다음 로그인부터 새 이메일을 쓴다.
+     */
+    public void updateProfile(String name, String phone, String email) {
+        this.name = name;
+        this.phone = phone;
+        this.email = email;
+    }
+
     /** 암호화된 비밀번호로 바꾼다 */
     public void updatePassword(String password) {
         this.password = password;

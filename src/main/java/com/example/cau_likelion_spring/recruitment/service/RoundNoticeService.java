@@ -50,7 +50,7 @@ public class RoundNoticeService {
 
         round.updateNoticeSchedule(request.startDate(), request.deadLine(),
                 request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
-                request.otDate()); // 영속 상태라 더티 체킹으로 반영
+                request.finalResultAnnounceDate(), request.otDate()); // 영속 상태라 더티 체킹으로 반영
 
         List<FAQ> faqs = saveFaqs(round, request.faqs());
         return RoundNoticeResponse.of(round, faqs);
@@ -72,7 +72,7 @@ public class RoundNoticeService {
 
         round.updateNoticeSchedule(request.startDate(), request.deadLine(),
                 request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
-                request.otDate());
+                request.finalResultAnnounceDate(), request.otDate());
 
         // deleteAllByRound가 flush + clear하므로, 위 일정 변경이 먼저 반영된 뒤 FAQ를 교체한다
         roundFaqRepository.deleteAllByRound(round);
@@ -96,7 +96,7 @@ public class RoundNoticeService {
         return roundFaqRepository.saveAll(faqs);
     }
 
-    /** 서류접수 시작 < 서류접수 마감 < 서류 결과발표 < 면접 시작 < 면접 종료 < OT */
+    /** 서류접수 시작 < 서류접수 마감 < 서류 결과발표 < 면접 시작 < 면접 종료 < 최종 결과발표 < OT */
     private void validateSchedule(RoundNoticeRequest request) {
         if (!request.startDate().isBefore(request.deadLine())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
@@ -114,9 +114,13 @@ public class RoundNoticeService {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
                     "면접 종료일시는 면접 시작일시 이후여야 합니다.");
         }
-        if (!request.interviewDeadLine().isBefore(request.otDate())) {
+        if (!request.interviewDeadLine().isBefore(request.finalResultAnnounceDate())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "OT 일시는 면접 종료일시 이후여야 합니다.");
+                    "최종 결과발표 일시는 면접 종료일시 이후여야 합니다.");
+        }
+        if (!request.finalResultAnnounceDate().isBefore(request.otDate())) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
+                    "OT 일시는 최종 결과발표 일시 이후여야 합니다.");
         }
     }
 }

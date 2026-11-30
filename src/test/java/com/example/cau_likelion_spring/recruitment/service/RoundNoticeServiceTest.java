@@ -1,0 +1,86 @@
+package com.example.cau_likelion_spring.recruitment.service;
+
+import com.example.cau_likelion_spring.global.exception.CustomException;
+import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.recruitment.domain.ResultPublishStatus;
+import com.example.cau_likelion_spring.recruitment.domain.Round;
+import com.example.cau_likelion_spring.recruitment.dto.RoundNoticeRequest;
+import com.example.cau_likelion_spring.recruitment.dto.RoundNoticeResponse;
+import com.example.cau_likelion_spring.recruitment.repository.RoundFaqRepository;
+import com.example.cau_likelion_spring.recruitment.repository.RoundRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.BDDMockito.given;
+
+@ExtendWith(MockitoExtension.class)
+class RoundNoticeServiceTest {
+
+    private static final LocalDateTime START = LocalDateTime.of(2027, 3, 2, 10, 0);
+    private static final LocalDateTime DEADLINE = LocalDateTime.of(2027, 3, 9, 23, 59);
+    private static final LocalDateTime DOCUMENT_RESULT = LocalDateTime.of(2027, 3, 12, 18, 0);
+    private static final LocalDateTime INTERVIEW_START = LocalDateTime.of(2027, 3, 14, 10, 0);
+    private static final LocalDateTime INTERVIEW_END = LocalDateTime.of(2027, 3, 16, 18, 0);
+    private static final LocalDateTime FINAL_RESULT = LocalDateTime.of(2027, 3, 18, 18, 0);
+    private static final LocalDateTime OT = LocalDateTime.of(2027, 3, 20, 14, 0);
+
+    @Mock
+    private RoundRepository roundRepository;
+
+    @Mock
+    private RoundFaqRepository roundFaqRepository;
+
+    @Mock
+    private CurrentRoundFinder currentRoundFinder;
+
+    @InjectMocks
+    private RoundNoticeService service;
+
+    @Test
+    void 최종_결과발표_예정일을_공고에_저장하고_결과_공개는_예약_전_그대로다() {
+        Round round = Round.builder().build();
+        ReflectionTestUtils.setField(round, "id", 1L);
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));
+
+        RoundNoticeResponse response = service.createNotice(request(INTERVIEW_END, FINAL_RESULT, OT));
+
+        assertThat(response.finalResultAnnounceDate()).isEqualTo(FINAL_RESULT);
+        assertThat(round.getFinalResultAnnounceDate()).isEqualTo(FINAL_RESULT);
+        // 공고 안내용 날짜라 공개 예약 시각(finalResultDate)은 비어 있고, 면접 결과 입력도 잠기지 않는다
+        assertThat(round.getFinalResultDate()).isNull();
+        assertThat(round.getFinalPublishStatus(LocalDateTime.now())).isEqualTo(ResultPublishStatus.INPUTTING);
+        assertThat(round.isFinalResultLocked(LocalDateTime.now())).isFalse();
+    }
+
+    @Test
+    void 최종_결과발표가_면접_종료보다_빠르거나_같으면_400() {
+        assertThatThrownBy(() -> service.createNotice(request(INTERVIEW_END, INTERVIEW_END, OT)))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("최종 결과발표 일시는 면접 종료일시 이후")
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
+    }
+
+    @Test
+    void OT가_최종_결과발표보다_빠르거나_같으면_400() {
+        assertThatThrownBy(() -> service.createNotice(request(INTERVIEW_END, FINAL_RESULT, FINAL_RESULT)))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("OT 일시는 최종 결과발표 일시 이후")
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
+    }
+
+    private RoundNoticeRequest request(LocalDateTime interviewEnd, LocalDateTime finalResult, LocalDateTime ot) {
+        return new RoundNoticeRequest(START, DEADLINE, DOCUMENT_RESULT, INTERVIEW_START, interviewEnd,
+                finalResult, ot, List.of(new RoundNoticeRequest.FaqItem("비전공자도 지원할 수 있나요?", "네.")));
+    }
+}

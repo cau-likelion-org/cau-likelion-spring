@@ -28,6 +28,8 @@ public record RoundNoticeResponse(
         @Schema(description = "면접 종료일시")
         LocalDateTime interviewDeadLine,
 
+        @Schema(description = "최종 결과발표 일시 (공고 안내용)")
+        LocalDateTime finalResultAnnounceDate,
         @Schema(description = "OT 일시")
         LocalDateTime otDate,
 
@@ -43,6 +45,7 @@ public record RoundNoticeResponse(
                 round.getDocumentResultDate(),
                 round.getInterviewStartDate(),
                 round.getInterviewDeadLine(),
+                round.getFinalResultAnnounceDate(),
                 round.getOtDate(),
                 faqs.stream().map(RoundFaqResponse::from).toList()
         );

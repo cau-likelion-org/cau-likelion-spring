@@ -4,6 +4,7 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicantSubmitStatus;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileUpdateRequest;
+
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
@@ -20,6 +21,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -103,4 +110,5 @@ public class ApplicantAdminController {
         applicantAdminService.deleteApplicant(applicantId);
         return ResponseEntity.noContent().build();
     }
+
 }

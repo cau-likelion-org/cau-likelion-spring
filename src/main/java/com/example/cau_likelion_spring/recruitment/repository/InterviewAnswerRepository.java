@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
+import java.util.List;
+
 public interface InterviewAnswerRepository extends JpaRepository<InterviewAnswer, Long> {
 
     /** 지원서의 2단계 답변 전체 */

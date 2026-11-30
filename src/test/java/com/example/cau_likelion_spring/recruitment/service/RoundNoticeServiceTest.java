@@ -103,7 +103,7 @@ class RoundNoticeServiceTest {
     void 최종_결과발표가_면접_종료보다_빠르거나_같으면_400() {
         assertThatThrownBy(() -> service.createNotice(request(INTERVIEW_END, INTERVIEW_END, OT)))
                 .isInstanceOf(CustomException.class)
-                .hasMessageContaining("최종 결과발표 일시는 면접 종료일시 이후")
+                .hasMessageContaining("최종 결과발표 일시는 면접 종료 일시 이후")
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
     }
 
@@ -115,6 +115,43 @@ class RoundNoticeServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
     }
 
+    @Test
+    void 노출을_끈_항목은_날짜_없이_저장되고_노출_여부가_응답에_나온다() {
+        Round round = Round.builder().build();
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));
+
+        // 서류 결과발표만 노출, 면접·최종 결과발표·OT는 끄고 날짜 없음
+        RoundNoticeResponse response = service.createNotice(new RoundNoticeRequest(
+                START, DEADLINE, true, DOCUMENT_RESULT, false, null, null, false, null, false, null, faqs()));
+
+        assertThat(response.documentResultVisible()).isTrue();
+        assertThat(response.interviewVisible()).isFalse();
+        assertThat(response.finalResultVisible()).isFalse();
+        assertThat(response.otVisible()).isFalse();
+        assertThat(response.interviewStartDate()).isNull();
+        assertThat(response.otDate()).isNull();
+        assertThat(round.isNoticeRegistered()).isTrue();
+    }
+
+    @Test
+    void 노출을_켰는데_날짜가_없으면_400() {
+        assertThatThrownBy(() -> service.createNotice(new RoundNoticeRequest(
+                START, DEADLINE, true, DOCUMENT_RESULT, true, INTERVIEW_START, null, false, null, false, null, faqs())))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("면접 종료 일정을 노출하려면 면접 종료 일시를 입력해야 합니다.")
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE);
+    }
+
+    @Test
+    void 노출을_끈_항목도_날짜를_넣었다면_순서를_검사한다() {
+        // OT는 꺼져 있지만 날짜가 서류 결과발표보다 앞서 있음 (중간 항목들은 비어 있어 서류 결과발표 다음으로 비교)
+        assertThatThrownBy(() -> service.createNotice(new RoundNoticeRequest(
+                START, DEADLINE, true, DOCUMENT_RESULT, false, null, null, false, null, false, DEADLINE.plusHours(1), faqs())))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("OT 일시는 서류 결과발표 일시 이후여야 합니다.");
+    }
+
     private Round roundWithGeneration(int number) {
         Generation generation = Generation.builder().number(number).year(2027).status(GenerationStatus.BEFORE_ACTIVITY).build();
         Round round = Round.builder().generation(generation).build();
@@ -122,8 +159,13 @@ class RoundNoticeServiceTest {
         return round;
     }
 
+    /** 모든 항목 노출 */
     private RoundNoticeRequest request(LocalDateTime interviewEnd, LocalDateTime finalResult, LocalDateTime ot) {
-        return new RoundNoticeRequest(START, DEADLINE, DOCUMENT_RESULT, INTERVIEW_START, interviewEnd,
-                finalResult, ot, List.of(new RoundNoticeRequest.FaqItem("비전공자도 지원할 수 있나요?", "네.")));
+        return new RoundNoticeRequest(START, DEADLINE, true, DOCUMENT_RESULT, true, INTERVIEW_START, interviewEnd,
+                true, finalResult, true, ot, faqs());
+    }
+
+    private List<RoundNoticeRequest.FaqItem> faqs() {
+        return List.of(new RoundNoticeRequest.FaqItem("비전공자도 지원할 수 있나요?", "네."));
     }
 }

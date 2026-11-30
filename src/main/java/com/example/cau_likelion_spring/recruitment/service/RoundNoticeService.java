@@ -12,8 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 모집공고 관리 (일정 + FAQ).
@@ -51,6 +53,7 @@ public class RoundNoticeService {
         round.updateNoticeSchedule(request.startDate(), request.deadLine(),
                 request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
                 request.finalResultAnnounceDate(), request.otDate()); // 영속 상태라 더티 체킹으로 반영
+        updateVisibility(round, request);
 
         List<FAQ> faqs = saveFaqs(round, request.faqs());
         return RoundNoticeResponse.of(round, faqs);
@@ -74,6 +77,7 @@ public class RoundNoticeService {
         round.updateNoticeSchedule(request.startDate(), request.deadLine(),
                 request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
                 request.finalResultAnnounceDate(), request.otDate());
+        updateVisibility(round, request);
 
         // deleteAllByRound가 flush + clear하므로, 위 일정 변경이 먼저 반영된 뒤 FAQ를 교체한다
         roundFaqRepository.deleteAllByRound(round);
@@ -97,31 +101,51 @@ public class RoundNoticeService {
         return roundFaqRepository.saveAll(faqs);
     }
 
-    /** 서류접수 시작 < 서류접수 마감 < 서류 결과발표 < 면접 시작 < 면접 종료 < 최종 결과발표 < OT */
+    private void updateVisibility(Round round, RoundNoticeRequest request) {
+        round.updateNoticeVisibility(request.documentResultVisible(), request.interviewVisible(),
+                request.finalResultVisible(), request.otVisible());
+    }
+
+    /**
+     * 노출이 켜진 항목은 날짜가 있어야 하고, 입력된 날짜끼리는
+     * 서류접수 시작 < 서류접수 마감 < 서류 결과발표 < 면접 시작 < 면접 종료 < 최종 결과발표 < OT 순서여야 한다.
+     * 꺼진 항목은 날짜가 없어도 되고, 날짜를 넣었다면 그 날짜도 순서 검사에 포함한다.
+     */
     private void validateSchedule(RoundNoticeRequest request) {
-        if (!request.startDate().isBefore(request.deadLine())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "서류접수 마감일시는 시작일시 이후여야 합니다.");
+        requireWhenVisible(request.documentResultVisible(), "서류 결과발표", request.documentResultDate());
+        requireWhenVisible(request.interviewVisible(), "면접 시작", request.interviewStartDate());
+        requireWhenVisible(request.interviewVisible(), "면접 종료", request.interviewDeadLine());
+        requireWhenVisible(request.finalResultVisible(), "최종 결과발표", request.finalResultAnnounceDate());
+        requireWhenVisible(request.otVisible(), "OT", request.otDate());
+
+        List<ScheduleItem> entered = Stream.of(
+                        new ScheduleItem("서류접수 시작", request.startDate()),
+                        new ScheduleItem("서류접수 마감", request.deadLine()),
+                        new ScheduleItem("서류 결과발표", request.documentResultDate()),
+                        new ScheduleItem("면접 시작", request.interviewStartDate()),
+                        new ScheduleItem("면접 종료", request.interviewDeadLine()),
+                        new ScheduleItem("최종 결과발표", request.finalResultAnnounceDate()),
+                        new ScheduleItem("OT", request.otDate()))
+                .filter(item -> item.at() != null)
+                .toList();
+        for (int i = 1; i < entered.size(); i++) {
+            ScheduleItem previous = entered.get(i - 1);
+            ScheduleItem current = entered.get(i);
+            if (!previous.at().isBefore(current.at())) {
+                throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
+                        current.label() + " 일시는 " + previous.label() + " 일시 이후여야 합니다.");
+            }
         }
-        if (!request.deadLine().isBefore(request.documentResultDate())) {
+    }
+
+    private void requireWhenVisible(boolean visible, String label, LocalDateTime at) {
+        if (visible && at == null) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "서류 결과발표 일시는 서류접수 마감일시 이후여야 합니다.");
+                    label + " 일정을 노출하려면 " + label + " 일시를 입력해야 합니다.");
         }
-        if (!request.documentResultDate().isBefore(request.interviewStartDate())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "면접 시작일시는 서류 결과발표 일시 이후여야 합니다.");
-        }
-        if (!request.interviewStartDate().isBefore(request.interviewDeadLine())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "면접 종료일시는 면접 시작일시 이후여야 합니다.");
-        }
-        if (!request.interviewDeadLine().isBefore(request.finalResultAnnounceDate())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "최종 결과발표 일시는 면접 종료일시 이후여야 합니다.");
-        }
-        if (!request.finalResultAnnounceDate().isBefore(request.otDate())) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_ROUND_SCHEDULE,
-                    "OT 일시는 최종 결과발표 일시 이후여야 합니다.");
-        }
+    }
+
+    /** 순서 검사용 일정 항목 (이름, 일시) */
+    private record ScheduleItem(String label, LocalDateTime at) {
     }
 }

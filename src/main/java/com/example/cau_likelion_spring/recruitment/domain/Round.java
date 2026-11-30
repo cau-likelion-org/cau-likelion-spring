@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -73,6 +74,21 @@ public class Round extends BaseTimeEntity {
 
     /** ot **/
     private LocalDateTime otDate;
+
+    /**
+     * 모집공고 일정 항목별 노출 여부 (모집공고 일정 API에서 입력).
+     * 꺼진 항목은 날짜가 비어 있을 수 있고, 지원자 화면에서는 켜진 항목만 보여준다.
+     * 서류접수 시작·마감은 항상 노출하므로 토글이 없다. 공고 등록 전(회차만 만든 상태)에는 모두 false다.
+     * DB 기본값을 0으로 둬서 SQL로 회차를 직접 넣을 때도 값 없이 들어가게 한다.
+     */
+    @ColumnDefault("0")
+    private boolean documentResultVisible;
+    @ColumnDefault("0")
+    private boolean interviewVisible;
+    @ColumnDefault("0")
+    private boolean finalResultVisible;
+    @ColumnDefault("0")
+    private boolean otVisible;
 
     /**
      * 면접 가능 시간 설정 (관리자가 백오피스에서 입력, 비어 있으면 미설정).
@@ -149,6 +165,15 @@ public class Round extends BaseTimeEntity {
         this.ableStartTime = ableStartTime;
         this.ableEndTime = ableEndTime;
         this.timeUnit = timeUnit;
+    }
+
+    /** 모집공고 일정 항목별 노출 여부 저장·수정 (서류 결과발표, 면접, 최종 결과발표, OT) */
+    public void updateNoticeVisibility(boolean documentResultVisible, boolean interviewVisible,
+                                       boolean finalResultVisible, boolean otVisible) {
+        this.documentResultVisible = documentResultVisible;
+        this.interviewVisible = interviewVisible;
+        this.finalResultVisible = finalResultVisible;
+        this.otVisible = otVisible;
     }
 
     public ResultPublishStatus getDocumentPublishStatus(LocalDateTime now) {

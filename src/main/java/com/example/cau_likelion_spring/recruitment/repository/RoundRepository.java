@@ -18,6 +18,9 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
     /** 전체 회차 (최근에 만든 회차 먼저) */
     List<Round> findAllByOrderByIdDesc();
 
+    /** 결과 확인 종료일이 정해진 회차 (지원자 데이터 파기 대상 후보, 오래된 회차 먼저) */
+    List<Round> findAllByResultCheckDeadLineIsNotNullOrderByIdAsc();
+
     /**
      * 회차 행에 쓰기 락을 걸고 조회한다 (SELECT ... FOR UPDATE).
      * 통계 스냅샷을 회차당 한 번만 만들기 위해, 동시에 들어온 요청을 줄 세우는 데 쓴다.

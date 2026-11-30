@@ -73,3 +73,6 @@ recruitment:
     max-fail-count: 5
     # 만료된 인증번호 행 정리 (초 분 시 일 월 요일) - 매일 04:00
     cleanup-cron: "0 0 4 * * *"
+  data-retention:
+    # 보관 기간이 지난 지원자 데이터 파기 (초 분 시 일 월 요일) - 매일 04:00
+    purge-cron: "0 0 4 * * *"

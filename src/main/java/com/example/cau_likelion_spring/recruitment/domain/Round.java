@@ -24,6 +24,9 @@ import java.time.LocalTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Round extends BaseTimeEntity {
 
+    /** 불합격자·미제출자 보관 기간 (모집 종료일로부터, 개월) */
+    public static final int NON_PASSED_RETENTION_MONTHS = 3;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -90,6 +93,14 @@ public class Round extends BaseTimeEntity {
         this.finalResultDate = finalResultDate;
         this.resultCheckDeadLine = resultCheckDeadLine;
         this.otDate = otDate;
+    }
+
+    /**
+     * 회차명 (연결된 기수 번호 기준, 예: "14기"). 기수가 없는 예전 회차면 null.
+     * 이름을 따로 저장하지 않고 기수에서 만든다 (대시보드·결과 조회 응답에서 사용).
+     */
+    public String getName() {
+        return generation == null ? null : generation.getNumber() + "기";
     }
 
     /** 서류 접수가 시작됐는지 (시작일이 비어 있으면 아직 일정 미정 → 시작 전으로 본다) */
@@ -162,6 +173,30 @@ public class Round extends BaseTimeEntity {
     public void reserveFinalResult(LocalDateTime publishAt, LocalDateTime resultCheckDeadLine) {
         this.finalResultDate = publishAt;
         this.resultCheckDeadLine = resultCheckDeadLine;
+    }
+
+    /** 결과 확인이 끝났는지 = 회차 종료 (종료일은 최종 결과 예약 때 정해지고, 비어 있으면 진행 중으로 본다) */
+    public boolean isResultCheckClosed(LocalDateTime now) {
+        return resultCheckDeadLine != null && now.isAfter(resultCheckDeadLine);
+    }
+
+    /**
+     * 불합격자·미제출자 보관 기간이 지났는지 (모집 종료일 = 결과 확인 종료일로부터 3개월 경과).
+     * 종료일이 비어 있으면(최종 결과 예약 전) 지나지 않은 것으로 본다.
+     */
+    public boolean isNonPassedRetentionExpired(LocalDateTime now) {
+        return resultCheckDeadLine != null && now.isAfter(resultCheckDeadLine.plusMonths(NON_PASSED_RETENTION_MONTHS));
+    }
+
+    /**
+     * 합격자 보관 기간이 지났는지 (활동 연도 = 회차 기수의 연도, 그 해 12월 31일 경과).
+     * 회차가 끝나기 전이거나 기수·연도를 알 수 없으면 지나지 않은 것으로 본다.
+     */
+    public boolean isPassedRetentionExpired(LocalDateTime now) {
+        if (!isResultCheckClosed(now) || generation == null || generation.getYear() == null) {
+            return false;
+        }
+        return now.toLocalDate().isAfter(LocalDate.of(generation.getYear(), 12, 31));
     }
 
     /** 최종 결과 공개 예약 취소 (입력 중으로 복귀, 결과 확인 종료일도 비운다) */

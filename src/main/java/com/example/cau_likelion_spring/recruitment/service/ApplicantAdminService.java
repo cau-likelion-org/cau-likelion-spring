@@ -11,6 +11,8 @@ import com.example.cau_likelion_spring.recruitment.domain.Options;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileUpdateRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse;
@@ -20,6 +22,7 @@ import com.example.cau_likelion_spring.recruitment.repository.ApplicationReposit
 import com.example.cau_likelion_spring.recruitment.repository.InterviewAnswerRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ResultRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -44,6 +48,8 @@ import java.util.stream.Collectors;
  * 지원서는 회차당 지원자 1개(ApplicationService에서 중복 제출 차단), 결과는 지원서당 1개다.
  *
  * 상세 조회는 제출한 지원서의 1단계 정보, 고른 면접 가능 시간, 지원 파트의 2단계 문항과 답변을 함께 보여준다.
+ * 정보 수정은 이름·전화번호·이메일만 가능하고, 이메일은 로그인 이메일이라 회차 안에서 겹치면 안 된다.
+ * 삭제는 지원서와 계정을 모두 지운다 (결과 공개 상태와 관계없이 언제든 가능).
  */
 @Service
 @RequiredArgsConstructor
@@ -57,6 +63,8 @@ public class ApplicantAdminService {
     private final InterviewAnswerRepository interviewAnswerRepository;
     private final PartQuestionLoader partQuestionLoader;
     private final CurrentRoundFinder currentRoundFinder;
+    private final ApplicantDataEraser applicantDataEraser;
+    private final StatsSnapshotService statsSnapshotService;
 
     /**
      * 현재 회차 지원자의 제출 내용 상세.
@@ -64,10 +72,7 @@ public class ApplicantAdminService {
      */
     public ApplicantDetailResponse getApplicantDetail(Long applicantId) {
         Round round = currentRoundFinder.find();
-        Applicant applicant = applicantRepository.findById(applicantId)
-                .filter(found -> found.getRound() != null && round.getId().equals(found.getRound().getId()))
-                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND,
-                        "현재 회차의 지원자가 아닙니다. applicantId=" + applicantId));
+        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
         Application application = applicationRepository.findByApplicantAndRoundPart_Round(applicant, round)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND,
                         "아직 지원서를 제출하지 않은 지원자입니다. applicantId=" + applicantId));
@@ -90,6 +95,62 @@ public class ApplicantAdminService {
                 application.getCapInfo(),
                 findInterviewTimes(applicant, round),
                 findAnswers(application));
+    }
+
+    /**
+     * 현재 회차 지원자의 이름·전화번호·이메일을 수정한다 (세 값 모두 덮어쓰기).
+     * 이메일은 가입 때처럼 소문자로 저장하고, 같은 회차의 다른 지원자가 쓰는 이메일이면 409.
+     * 로그인·비밀번호 재설정은 이메일로 계정을 찾으므로 다음부터 새 이메일로 로그인한다
+     * (지원자 토큰은 id 기준이라 이미 로그인한 세션은 그대로 유지된다).
+     */
+    @Transactional
+    public ApplicantProfileResponse updateApplicantProfile(Long applicantId, ApplicantProfileUpdateRequest request) {
+        Round round = currentRoundFinder.find();
+        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        String email = request.email().strip().toLowerCase(Locale.ROOT);
+
+        if (!email.equals(applicant.getEmail())) {
+            applicantRepository.findByRoundAndEmail(round, email).ifPresent(other -> {
+                throw new CustomException(ErrorCode.RECRUITMENT_DUPLICATE_APPLICANT_EMAIL,
+                        "이번 회차에 같은 이메일로 가입한 지원자가 있습니다. email=" + email);
+            });
+        }
+
+        applicant.updateProfile(request.name().strip(), request.phone(), email);
+        try {
+            applicantRepository.saveAndFlush(applicant);
+        } catch (DataIntegrityViolationException e) {
+            // 같은 이메일로 거의 동시에 가입·수정이 들어와 (round_id, email) 유니크에 걸린 경우
+            throw new CustomException(ErrorCode.RECRUITMENT_DUPLICATE_APPLICANT_EMAIL);
+        }
+        return ApplicantProfileResponse.from(applicant);
+    }
+
+    /**
+     * 현재 회차 지원자를 지원서·계정까지 모두 삭제한다 (되돌릴 수 없음, 결과 공개 상태와 관계없이 가능).
+     * 실제 삭제는 ApplicantDataEraser가 한다 (보관 기간 파기와 같은 방식, 업로드 파일은 커밋 후 삭제).
+     * 지원서를 아직 내지 않은 계정(작성 중·미제출)도 같은 방식으로 지운다.
+     *
+     * 회차가 이미 끝났으면(결과 확인 종료 후) 지우기 전에 통계 스냅샷을 먼저 만든다
+     * (스냅샷이 없을 때 원본을 지우면 그만큼 빠진 통계가 영구히 저장되므로).
+     * 진행 중인 회차에서는 만들지 않는다 (스냅샷은 회차당 한 번만 만들어져서, 진행 중에 만들면 이후 지원이 빠진 채 고정됨).
+     */
+    @Transactional
+    public void deleteApplicant(Long applicantId) {
+        Round round = currentRoundFinder.find();
+        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        if (round.isResultCheckClosed(LocalDateTime.now())) {
+            statsSnapshotService.createSnapshotIfAbsent(round);
+        }
+        applicantDataEraser.erase(List.of(applicant));
+    }
+
+    /** 현재 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */
+    private Applicant findCurrentRoundApplicant(Round round, Long applicantId) {
+        return applicantRepository.findById(applicantId)
+                .filter(found -> found.getRound() != null && round.getId().equals(found.getRound().getId()))
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND,
+                        "현재 회차의 지원자가 아닙니다. applicantId=" + applicantId));
     }
 
     /** 지원자가 고른 면접 가능 시간을 날짜별로 묶는다 (지원자 조회 API와 같은 형식) */

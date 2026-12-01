@@ -9,11 +9,16 @@ import com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSearchCondition;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSummaryResponse;
 import com.example.cau_likelion_spring.recruitment.service.ApplicantAdminService;
+import com.example.cau_likelion_spring.recruitment.service.ApplicantCsvExportService;
+import com.example.cau_likelion_spring.recruitment.service.ApplicantCsvExportService.CsvFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Tag(name = "Recruitment Applicant (Admin)", description = "리크루팅 지원자 관리 API (백오피스)")
@@ -40,6 +46,7 @@ import java.util.List;
 public class ApplicantAdminController {
 
     private final ApplicantAdminService applicantAdminService;
+    private final ApplicantCsvExportService applicantCsvExportService;
 
     @Operation(summary = "전체 지원자 조회 (백오피스)",
             description = "회차에 가입한 지원자 전체를 가입 순으로 반환합니다 (지원서를 아직 내지 않은 계정 포함). "
@@ -72,6 +79,42 @@ public class ApplicantAdminController {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 submitStatuses, roundPartIds, documentResults, finalResults, keyword);
         return ResponseEntity.ok(applicantAdminService.getApplicants(condition, roundId));
+    }
+
+    @Operation(summary = "지원서 CSV 다운로드 (백오피스)",
+            description = "지원서를 낸 지원자(정상 제출·지각 제출)의 지원서 전체를 CSV 파일로 내려줍니다 (평가용 노션 이관). "
+                    + "필터·검색 파라미터와 roundId는 전체 지원자 조회 API와 같고, 목록 필터를 건 상태 그대로 해당 지원자만 받을 수 있습니다 "
+                    + "(작성 중·미제출 지원자는 지원서가 없어 제외). 파일 1개, 지원자 1명 = 1행, 첫 행은 열 이름이며 행 순서는 목록과 같습니다. "
+                    + "열: 이름·전화번호·이메일·학번·학과·학년·이수 학기·학적·지원 경로·지원 파트·포탈 캡처 파일(URL)·제출 일시·제출 상태·"
+                    + "면접 가능 시간·확정 면접 일시·확정 면접 장소·서류 결과·면접 결과, 이어서 2단계 문항 열. "
+                    + "2단계 문항 열은 roundPartId 필터가 있으면 그 파트들, 없으면 전체 파트의 문항이며 \"[파트] 질문\" 형식이고, "
+                    + "다른 파트 문항 칸은 빈칸입니다. 객관식은 보기 내용, 파일 문항은 파일 URL입니다. "
+                    + "UTF-8(BOM) 인코딩이고 노션 CSV 가져오기·엑셀과 호환됩니다. 파일명은 Content-Disposition(filename*)에 \"14기_지원서_20270310.csv\" 형식으로 담깁니다. "
+                    + "ADMIN/PRESIDENT 권한이 필요합니다.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> exportApplicants(
+            @Parameter(description = "제출 상태 (SUBMITTED, LATE_SUBMITTED만 의미 있음)")
+            @RequestParam(name = "submitStatus", required = false) List<ApplicantSubmitStatus> submitStatuses,
+            @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
+            @RequestParam(name = "roundPartId", required = false) List<Long> roundPartIds,
+            @Parameter(description = "서류 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
+            @RequestParam(name = "documentResult", required = false) List<ApplicantResultFilter> documentResults,
+            @Parameter(description = "면접 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
+            @RequestParam(name = "finalResult", required = false) List<ApplicantResultFilter> finalResults,
+            @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
+            @RequestParam(required = false) String keyword,
+            @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)") @RequestParam(required = false) Long roundId) {
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(
+                submitStatuses, roundPartIds, documentResults, finalResults, keyword);
+        CsvFile file = applicantCsvExportService.export(condition, roundId);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(file.fileName(), StandardCharsets.UTF_8)
+                        .build()
+                        .toString())
+                .body(file.content());
     }
 
     @Operation(summary = "지원자 상세 조회 (백오피스)",

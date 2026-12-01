@@ -66,12 +66,12 @@ class ApplicantAdminServiceTest {
                 .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
                 .build();
 
-        given(currentRoundFinder.find()).willReturn(round);
+        given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(notSubmitted, onTime, late));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(lateApplication, onTimeApplication));
         given(resultRepository.findAllByApplicationIn(any())).willReturn(List.of(onTimeResult));
 
-        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER);
+        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER, null);
 
         assertThat(response).extracting(ApplicantSummaryResponse::name).containsExactly("작성중", "정시", "지각");
         assertThat(response).extracting(ApplicantSummaryResponse::submitStatus).containsExactly(
@@ -95,13 +95,25 @@ class ApplicantAdminServiceTest {
     }
 
     @Test
+    void roundId를_주면_그_회차의_지원자를_조회한다() {
+        Round pastRound = Round.builder().deadLine(DEADLINE).build();
+        ReflectionTestUtils.setField(pastRound, "id", 5L);
+        given(currentRoundFinder.findOrCurrent(5L)).willReturn(pastRound);
+        given(applicantRepository.findAllByRoundOrderByIdAsc(pastRound)).willReturn(List.of(applicant(1L, pastRound, "14기")));
+        given(applicationRepository.findAllByRoundPart_Round(pastRound)).willReturn(List.of());
+
+        assertThat(service.getApplicants(NO_FILTER, 5L)).extracting(ApplicantSummaryResponse::name).containsExactly("14기");
+        verify(currentRoundFinder, never()).find();
+    }
+
+    @Test
     void 제출된_지원서가_없으면_결과를_조회하지_않는다() {
         Round round = Round.builder().deadLine(DEADLINE).build();
-        given(currentRoundFinder.find()).willReturn(round);
+        given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "가입만")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
 
-        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER);
+        List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER, null);
 
         assertThat(response).singleElement()
                 .extracting(ApplicantSummaryResponse::submitStatus).isEqualTo(ApplicantSubmitStatus.IN_PROGRESS);
@@ -111,11 +123,11 @@ class ApplicantAdminServiceTest {
     @Test
     void 접수_마감이_지나도록_제출하지_않으면_미제출이다() {
         Round round = Round.builder().deadLine(LocalDateTime.now().minusMinutes(1)).build();
-        given(currentRoundFinder.find()).willReturn(round);
+        given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "미제출")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
 
-        assertThat(service.getApplicants(NO_FILTER)).singleElement()
+        assertThat(service.getApplicants(NO_FILTER, null)).singleElement()
                 .extracting(ApplicantSummaryResponse::submitStatus).isEqualTo(ApplicantSubmitStatus.NOT_SUBMITTED);
     }
 
@@ -128,7 +140,7 @@ class ApplicantAdminServiceTest {
                 List.of(ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.LATE_SUBMITTED),
                 null, List.of(ApplicantResultFilter.NOT_ENTERED), null, null);
 
-        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
     }
 
     @Test
@@ -137,16 +149,16 @@ class ApplicantAdminServiceTest {
 
         ApplicantSearchCondition condition = new ApplicantSearchCondition(null, List.of(5L), null, null, null);
 
-        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
     }
 
     @Test
     void 검색어는_이름_또는_학번에_포함되면_찾는다() {
         givenThreeApplicants();
 
-        assertThat(service.getApplicants(keyword(" 작성 "))).extracting(ApplicantSummaryResponse::name).containsExactly("작성중");
-        assertThat(service.getApplicants(keyword("20240003"))).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
-        assertThat(service.getApplicants(keyword("2024000"))).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+        assertThat(service.getApplicants(keyword(" 작성 "), null)).extracting(ApplicantSummaryResponse::name).containsExactly("작성중");
+        assertThat(service.getApplicants(keyword("20240003"), null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
+        assertThat(service.getApplicants(keyword("2024000"), null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
     }
 
     @Test
@@ -156,7 +168,7 @@ class ApplicantAdminServiceTest {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 null, null, null, List.of(ApplicantResultFilter.HOLD, ApplicantResultFilter.FAIL), null);
 
-        assertThat(service.getApplicants(condition)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
     }
 
     private ApplicantSearchCondition keyword(String keyword) {
@@ -178,7 +190,7 @@ class ApplicantAdminServiceTest {
                 .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
                 .build();
 
-        given(currentRoundFinder.find()).willReturn(round);
+        given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(inProgress, onTime, late));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(onTimeApplication, lateApplication));
         given(resultRepository.findAllByApplicationIn(any())).willReturn(List.of(onTimeResult));

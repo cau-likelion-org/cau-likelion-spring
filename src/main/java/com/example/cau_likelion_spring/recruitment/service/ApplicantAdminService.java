@@ -67,12 +67,12 @@ public class ApplicantAdminService {
     private final StatsSnapshotService statsSnapshotService;
 
     /**
-     * 현재 회차 지원자의 제출 내용 상세.
+     * 회차 지원자의 제출 내용 상세 (roundId가 없으면 현재 회차, 지난 회차 조회 가능).
      * 다른 회차 지원자이거나 없는 id면 404, 아직 지원서를 내지 않았으면 404 (상세 항목이 모두 제출 내용이므로).
      */
-    public ApplicantDetailResponse getApplicantDetail(Long applicantId) {
-        Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+    public ApplicantDetailResponse getApplicantDetail(Long applicantId, Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         Application application = applicationRepository.findByApplicantAndRoundPart_Round(applicant, round)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND,
                         "아직 지원서를 제출하지 않은 지원자입니다. applicantId=" + applicantId));
@@ -106,7 +106,7 @@ public class ApplicantAdminService {
     @Transactional
     public ApplicantProfileResponse updateApplicantProfile(Long applicantId, ApplicantProfileUpdateRequest request) {
         Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         String email = request.email().strip().toLowerCase(Locale.ROOT);
 
         if (!email.equals(applicant.getEmail())) {
@@ -138,19 +138,19 @@ public class ApplicantAdminService {
     @Transactional
     public void deleteApplicant(Long applicantId) {
         Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         if (round.isResultCheckClosed(LocalDateTime.now())) {
             statsSnapshotService.createSnapshotIfAbsent(round);
         }
         applicantDataEraser.erase(List.of(applicant));
     }
 
-    /** 현재 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */
-    private Applicant findCurrentRoundApplicant(Round round, Long applicantId) {
+    /** 해당 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */
+    private Applicant findRoundApplicant(Round round, Long applicantId) {
         return applicantRepository.findById(applicantId)
                 .filter(found -> found.getRound() != null && round.getId().equals(found.getRound().getId()))
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND,
-                        "현재 회차의 지원자가 아닙니다. applicantId=" + applicantId));
+                        "해당 회차의 지원자가 아닙니다. roundId=" + round.getId() + ", applicantId=" + applicantId));
     }
 
     /** 지원자가 고른 면접 가능 시간을 날짜별로 묶는다 (지원자 조회 API와 같은 형식) */
@@ -213,9 +213,9 @@ public class ApplicantAdminService {
                 .toList();
     }
 
-    /** 현재 회차의 지원자 중 조건에 맞는 지원자 (가입 순) */
-    public List<ApplicantSummaryResponse> getApplicants(ApplicantSearchCondition condition) {
-        Round round = currentRoundFinder.find();
+    /** 회차의 지원자 중 조건에 맞는 지원자 (가입 순, roundId가 없으면 현재 회차) */
+    public List<ApplicantSummaryResponse> getApplicants(ApplicantSearchCondition condition, Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
         LocalDateTime now = LocalDateTime.now();
 
         List<Applicant> applicants = applicantRepository.findAllByRoundOrderByIdAsc(round);

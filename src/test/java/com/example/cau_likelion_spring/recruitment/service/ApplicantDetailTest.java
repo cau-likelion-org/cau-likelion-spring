@@ -41,6 +41,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 
 /** ApplicantAdminService 지원자 상세 조회 */
 @ExtendWith(MockitoExtension.class)
@@ -84,7 +85,7 @@ class ApplicantDetailTest {
         ReflectionTestUtils.setField(backend, "id", 5L);
         applicant = Applicant.builder().round(round).name("홍길동").phone("010-1234-5678").email("a@cau.ac.kr").build();
         ReflectionTestUtils.setField(applicant, "id", 7L);
-        given(currentRoundFinder.find()).willReturn(round);
+        lenient().when(currentRoundFinder.findOrCurrent(null)).thenReturn(round); // 지난 회차 조회 테스트는 쓰지 않음
     }
 
     @Test
@@ -119,7 +120,7 @@ class ApplicantDetailTest {
                 answer(longText, application, "열심히 하겠습니다."),
                 answer(multiple, application, "23,21")));
 
-        ApplicantDetailResponse response = service.getApplicantDetail(7L);
+        ApplicantDetailResponse response = service.getApplicantDetail(7L, null);
 
         assertThat(response.applicationId()).isEqualTo(30L);
         assertThat(response.name()).isEqualTo("홍길동");
@@ -156,9 +157,25 @@ class ApplicantDetailTest {
         Applicant other = Applicant.builder().round(otherRound).name("다른회차").build();
         given(applicantRepository.findById(8L)).willReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> service.getApplicantDetail(8L))
+        assertThatThrownBy(() -> service.getApplicantDetail(8L, null))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND);
+    }
+
+    @Test
+    void roundId를_주면_지난_회차_지원자도_조회한다() {
+        Round pastRound = Round.builder().build();
+        ReflectionTestUtils.setField(pastRound, "id", 2L);
+        Applicant past = Applicant.builder().round(pastRound).name("14기").build();
+        ReflectionTestUtils.setField(past, "id", 8L);
+        given(currentRoundFinder.findOrCurrent(2L)).willReturn(pastRound);
+        given(applicantRepository.findById(8L)).willReturn(Optional.of(past));
+        given(applicationRepository.findByApplicantAndRoundPart_Round(past, pastRound)).willReturn(Optional.empty());
+
+        // 회차 소속 검사를 통과해 지원서 조회까지 간다 (지원서가 없으니 APPLICATION_NOT_FOUND)
+        assertThatThrownBy(() -> service.getApplicantDetail(8L, 2L))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND);
     }
 
     @Test
@@ -166,7 +183,7 @@ class ApplicantDetailTest {
         given(applicantRepository.findById(7L)).willReturn(Optional.of(applicant));
         given(applicationRepository.findByApplicantAndRoundPart_Round(applicant, round)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getApplicantDetail(7L))
+        assertThatThrownBy(() -> service.getApplicantDetail(7L, null))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND);
     }

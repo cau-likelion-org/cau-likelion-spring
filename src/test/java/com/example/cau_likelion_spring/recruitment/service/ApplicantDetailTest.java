@@ -47,8 +47,8 @@ import static org.mockito.BDDMockito.given;
 @ExtendWith(MockitoExtension.class)
 class ApplicantDetailTest {
 
-    private static final String CAPTURE_KEY = "recruitment/1/7/cap.png";
-    private static final String PORTFOLIO_KEY = "recruitment/1/7/portfolio.pdf";
+    private static final String CAPTURE_KEY = "recruitment/1/7/0f8c2a3e-1b2c-4d5e-8f90-123456789abc/포탈캡처.png";
+    private static final String PORTFOLIO_KEY = "recruitment/1/7/9a8b7c6d-1b2c-4d5e-8f90-123456789abc/홍길동_포트폴리오.pdf";
     private static final String CAPTURE_VIEW_URL = "https://bucket.s3.amazonaws.com/recruitment/1/7/cap.png?X-Amz-Signature=a";
     private static final String PORTFOLIO_VIEW_URL = "https://bucket.s3.amazonaws.com/recruitment/1/7/portfolio.pdf?X-Amz-Signature=b";
     private static final String LEGACY_URL = "https://bucket/cap.png";
@@ -111,6 +111,8 @@ class ApplicantDetailTest {
         given(recruitmentFileStorage.isRecruitmentKey(PORTFOLIO_KEY)).willReturn(true);
         given(recruitmentFileStorage.createViewUrl(CAPTURE_KEY)).willReturn(URI.create(CAPTURE_VIEW_URL).toURL());
         given(recruitmentFileStorage.createViewUrl(PORTFOLIO_KEY)).willReturn(URI.create(PORTFOLIO_VIEW_URL).toURL());
+        given(recruitmentFileStorage.fileNameOf(CAPTURE_KEY)).willReturn("포탈캡처.png");
+        given(recruitmentFileStorage.fileNameOf(PORTFOLIO_KEY)).willReturn("홍길동_포트폴리오.pdf");
         ReflectionTestUtils.setField(application, "id", 30L);
         given(applicationRepository.findByApplicantAndRoundPart_Round(applicant, round)).willReturn(Optional.of(application));
 
@@ -147,6 +149,7 @@ class ApplicantDetailTest {
         assertThat(response.source()).isEqualTo(ApplicationSource.INSTAGRAM);
         assertThat(response.part()).isEqualTo("백엔드");
         assertThat(response.capInfo()).isEqualTo(CAPTURE_VIEW_URL);
+        assertThat(response.capInfoFileName()).isEqualTo("포탈캡처.png");
 
         assertThat(response.interviewTimes()).extracting(InterviewTimesByDateResponse::getDate)
                 .containsExactly(LocalDate.of(2027, 3, 14), LocalDate.of(2027, 3, 15));
@@ -166,6 +169,8 @@ class ApplicantDetailTest {
         assertThat(response.answers().get(2).required()).isFalse();
         assertThat(response.answers().get(2).selectedOptions()).isEmpty();
         assertThat(response.answers().get(3).answer()).isEqualTo(PORTFOLIO_VIEW_URL);
+        assertThat(response.answers().get(3).fileName()).isEqualTo("홍길동_포트폴리오.pdf");
+        assertThat(response.answers().get(0).fileName()).isNull();
     }
 
     @Test
@@ -182,6 +187,7 @@ class ApplicantDetailTest {
         ApplicantDetailResponse response = service.getApplicantDetail(7L);
 
         assertThat(response.capInfo()).isEqualTo(LEGACY_URL);
+        assertThat(response.capInfoFileName()).isNull();
     }
 
     @Test

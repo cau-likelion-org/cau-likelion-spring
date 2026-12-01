@@ -95,6 +95,7 @@ public class ApplicantAdminService {
                 application.getRoundPart().getId(),
                 application.getRoundPart().getPart(),
                 toViewUrl(application.getCapInfo()),
+                recruitmentFileStorage.fileNameOf(application.getCapInfo()),
                 findInterviewTimes(applicant, round),
                 findAnswers(application));
     }
@@ -187,14 +188,17 @@ public class ApplicantAdminService {
                         return new ApplicantDetailResponse.AnswerDetail(
                                 partQuestion.question().getId(), partQuestion.type(),
                                 partQuestion.option().getQuestion(), partQuestion.option().getDetail(),
-                                partQuestion.isRequired(), null,
+                                partQuestion.isRequired(), null, null,
                                 toSelectedOptions(answer, partQuestion.choices()));
                     }
-                    String value = partQuestion.type() == QuestionType.FILE ? toViewUrl(answer) : answer;
+                    boolean file = partQuestion.type() == QuestionType.FILE;
                     return new ApplicantDetailResponse.AnswerDetail(
                             partQuestion.question().getId(), partQuestion.type(),
                             partQuestion.script().getQuestion(), partQuestion.script().getDetail(),
-                            partQuestion.isRequired(), value, List.of());
+                            partQuestion.isRequired(),
+                            file ? toViewUrl(answer) : answer,
+                            file ? recruitmentFileStorage.fileNameOf(answer) : null,
+                            List.of());
                 })
                 .toList();
     }

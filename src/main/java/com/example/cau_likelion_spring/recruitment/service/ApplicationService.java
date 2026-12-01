@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -128,15 +129,18 @@ public class ApplicationService {
                 save(applicant, round, roundPart, interviewTimes, answers, finalCaptureKey, request, now));
     }
 
+    /** 본인 임시 폴더 아래 경로: {랜덤 UUID}/{원본 파일명} (발급 API가 만든 형식) */
+    private static final Pattern TMP_FILE_PATH = Pattern.compile("^[0-9a-fA-F-]{36}/[^/]+$");
+
     /**
      * 지원자가 보낸 임시 파일 키를 확인한다.
-     * - 이번 회차·본인의 임시 폴더 파일인지 (남의 파일·엉뚱한 경로 차단)
+     * - 이번 회차·본인의 임시 폴더 파일인지, 발급 API가 만든 형식({랜덤}/{원본 파일명})인지 (남의 파일·엉뚱한 경로 차단)
      * - 확장자가 종류별 규칙에 맞는지
      * - S3에 실제로 올라갔는지, 실제 크기·형식이 규칙 안인지 (출입증으로는 크기를 강제할 수 없어서 여기서 확인)
      */
     private void checkUploadedFile(RecruitmentFileType type, String key, String tmpDirectory) {
         if (!key.startsWith(tmpDirectory) || key.contains("..")
-                || key.substring(tmpDirectory.length()).contains("/")) {
+                || !TMP_FILE_PATH.matcher(key.substring(tmpDirectory.length())).matches()) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
                     type.getLabel() + " 파일 키가 올바르지 않습니다. 업로드 주소를 다시 발급받아 올려주세요.");
         }
@@ -219,7 +223,9 @@ public class ApplicationService {
         }
 
         RecruitmentFileType type = request.getType();
-        String extension = RecruitmentFileType.extensionOf(request.getFileName());
+        // 원본 파일명은 정리해서 키 끝에 넣는다 (상세 화면 표시·다운로드 이름용). 확장자 검사도 정리한 이름으로
+        String safeFileName = RecruitmentFileStorage.sanitizeFileName(request.getFileName());
+        String extension = RecruitmentFileType.extensionOf(safeFileName);
         if (!type.isAllowedExtension(extension)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
                     type.getLabel() + "는 " + String.join(", ", type.getExtensions()) + " 파일만 올릴 수 있습니다.");
@@ -235,7 +241,7 @@ public class ApplicationService {
 
         // 서명에 묶이는 형식은 부가 정보(charset 등)를 뗀 소문자 값으로 통일한다
         String contentType = request.getContentType().split(";")[0].trim().toLowerCase(Locale.ROOT);
-        String key = recruitmentFileStorage.newTmpKey(round.getId(), applicant.getId(), extension.toLowerCase(Locale.ROOT));
+        String key = recruitmentFileStorage.newTmpKey(round.getId(), applicant.getId(), safeFileName);
         URL uploadUrl = recruitmentFileStorage.createUploadUrl(key, contentType);
 
         return new UploadUrlResponse(key, uploadUrl.toString(), contentType,

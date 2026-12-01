@@ -62,6 +62,17 @@ public class RecruitmentFileStorage {
         return tmpDirectory(roundId, applicantId) + UUID.randomUUID() + "." + extension;
     }
 
+    /**
+     * 리크루팅 파일의 정식 키인지 (DB의 capInfo·파일 문항 답변 값 검사용).
+     * 예전 데이터(공개 URL)나 빈 값은 false라서, 열람 주소 발급·삭제 대상에서 빠진다.
+     */
+    public boolean isRecruitmentKey(String value) {
+        return value != null
+                && value.startsWith(FINAL_PREFIX)
+                && !value.startsWith(TMP_PREFIX)
+                && !value.contains("..");
+    }
+
     /** 임시 키 → 정식 키: recruitment/tmp/14/123/a.pdf → recruitment/14/123/a.pdf */
     public String toFinalKey(String tmpKey) {
         if (!tmpKey.startsWith(TMP_PREFIX)) {
@@ -137,6 +148,18 @@ public class RecruitmentFileStorage {
         } catch (RuntimeException e) {
             log.error("[S3] 파일 삭제 실패 key={}", key, e);
             throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED, "파일을 삭제하지 못했습니다.");
+        }
+    }
+
+    /**
+     * 파일 삭제, 실패해도 예외 없이 로그만 남긴다 (지원자 삭제·파기용).
+     * S3 일시 장애 때문에 이미 커밋된 DB 삭제 흐름이 실패하면 안 되므로 best-effort로 처리한다.
+     */
+    public void deleteQuietly(String key) {
+        try {
+            s3Template.deleteObject(bucket, key);
+        } catch (RuntimeException e) {
+            log.warn("[S3] 리크루팅 파일 삭제 실패 (무시하고 진행) key={}", key, e);
         }
     }
 

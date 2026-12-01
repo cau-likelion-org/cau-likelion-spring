@@ -1,6 +1,5 @@
 package com.example.cau_likelion_spring.recruitment.service;
 
-import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
@@ -30,6 +29,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ExtendWith(MockitoExtension.class)
 class ApplicantDataEraserTest {
 
+    private static final String CAPTURE_KEY = "recruitment/14/7/cap.png";
+    private static final String PORTFOLIO_KEY = "recruitment/14/7/portfolio.pdf";
+    private static final String LEGACY_URL = "https://bucket/project/a.png";
+
     @Mock
     private ApplicantRepository applicantRepository;
 
@@ -46,36 +49,36 @@ class ApplicantDataEraserTest {
     private InterviewAnswerRepository interviewAnswerRepository;
 
     @Mock
-    private S3Uploader s3Uploader;
+    private RecruitmentFileStorage recruitmentFileStorage;
 
     @InjectMocks
     private ApplicantDataEraser eraser;
 
     @Test
-    void 결과_답변_면접시간_지원서_계정_순으로_지우고_우리_버킷_파일만_지운다() {
+    void 결과_답변_면접시간_지원서_계정_순으로_지우고_리크루팅_파일_키만_지운다() {
         Applicant submitted = applicant(7L);
         Applicant inProgress = applicant(8L);
         List<Applicant> applicants = List.of(submitted, inProgress);
-        Application application = Application.builder().applicant(submitted).capInfo("https://bucket/cap.png").build();
+        Application application = Application.builder().applicant(submitted).capInfo(CAPTURE_KEY).build();
         given(applicationRepository.findAllByApplicantIn(applicants)).willReturn(List.of(application));
         given(interviewAnswerRepository.findAnswersByApplicationInAndQuestionType(List.of(application), QuestionType.FILE))
-                .willReturn(List.of("https://bucket/portfolio.pdf", "https://other.com/project/a.png"));
-        given(s3Uploader.isBucketUrl("https://bucket/cap.png")).willReturn(true);
-        given(s3Uploader.isBucketUrl("https://bucket/portfolio.pdf")).willReturn(true);
-        given(s3Uploader.isBucketUrl("https://other.com/project/a.png")).willReturn(false);
+                .willReturn(List.of(PORTFOLIO_KEY, LEGACY_URL));
+        given(recruitmentFileStorage.isRecruitmentKey(CAPTURE_KEY)).willReturn(true);
+        given(recruitmentFileStorage.isRecruitmentKey(PORTFOLIO_KEY)).willReturn(true);
+        given(recruitmentFileStorage.isRecruitmentKey(LEGACY_URL)).willReturn(false);
 
         eraser.erase(applicants);
 
         InOrder order = inOrder(resultRepository, interviewAnswerRepository, applicantInterviewTimeRepository,
-                applicationRepository, applicantRepository, s3Uploader);
+                applicationRepository, applicantRepository, recruitmentFileStorage);
         order.verify(resultRepository).deleteAllByApplicantIn(applicants);
         order.verify(interviewAnswerRepository).deleteAllByApplicantIn(applicants);
         order.verify(applicantInterviewTimeRepository).deleteAllByApplicantIn(applicants);
         order.verify(applicationRepository).deleteAllByApplicantIn(applicants);
         order.verify(applicantRepository).deleteAllByIdInBatch(List.of(7L, 8L));
-        order.verify(s3Uploader).deleteByUrl("https://bucket/cap.png");
-        order.verify(s3Uploader).deleteByUrl("https://bucket/portfolio.pdf");
-        verify(s3Uploader, never()).deleteByUrl("https://other.com/project/a.png");
+        order.verify(recruitmentFileStorage).deleteQuietly(CAPTURE_KEY);
+        order.verify(recruitmentFileStorage).deleteQuietly(PORTFOLIO_KEY);
+        verify(recruitmentFileStorage, never()).deleteQuietly(LEGACY_URL);
     }
 
     @Test
@@ -87,7 +90,7 @@ class ApplicantDataEraserTest {
 
         verify(applicantRepository).deleteAllByIdInBatch(List.of(8L));
         verify(interviewAnswerRepository, never()).findAnswersByApplicationInAndQuestionType(any(), any());
-        verifyNoInteractions(s3Uploader);
+        verifyNoInteractions(recruitmentFileStorage);
     }
 
     @Test
@@ -95,7 +98,7 @@ class ApplicantDataEraserTest {
         eraser.erase(List.of());
 
         verifyNoInteractions(applicantRepository, applicationRepository, resultRepository,
-                applicantInterviewTimeRepository, interviewAnswerRepository, s3Uploader);
+                applicantInterviewTimeRepository, interviewAnswerRepository, recruitmentFileStorage);
     }
 
     private Applicant applicant(Long id) {

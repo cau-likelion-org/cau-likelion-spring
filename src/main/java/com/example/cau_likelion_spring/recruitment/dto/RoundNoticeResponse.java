@@ -40,6 +40,9 @@ public record RoundNoticeResponse(
         boolean finalResultVisible,
         @Schema(description = "최종 결과발표 일시 (공고 안내용, 노출하지 않으면 null일 수 있음)")
         LocalDateTime finalResultAnnounceDate,
+        @Schema(description = "결과 확인 종료일시 (최종 결과 공개 예약 때 설정, 예약 전이면 null). "
+                + "이 시각이 지나면 지원하기 페이지의 [최종 결과 확인하기] 버튼을 [다음 기수 모집 알림받기]로 바꾼다")
+        LocalDateTime resultCheckDeadLine,
         @Schema(description = "OT 일정 노출 여부")
         @JsonProperty("isOtVisible")
         boolean otVisible,
@@ -62,6 +65,7 @@ public record RoundNoticeResponse(
                 round.getInterviewDeadLine(),
                 round.isFinalResultVisible(),
                 round.getFinalResultAnnounceDate(),
+                round.getResultCheckDeadLine(),
                 round.isOtVisible(),
                 round.getOtDate(),
                 faqs.stream().map(RoundFaqResponse::from).toList()

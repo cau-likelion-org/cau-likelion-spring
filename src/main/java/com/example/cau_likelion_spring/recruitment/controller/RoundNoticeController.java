@@ -38,6 +38,8 @@ public class RoundNoticeController {
     @Operation(summary = "현재 모집공고 조회",
             description = "현재 회차(가장 최근에 만든 회차)의 모집공고 일정, 항목별 노출 여부(is...Visible), FAQ(노출 순서대로)를 반환합니다. "
                     + "지원자 화면은 노출 여부가 true인 항목만 보여주면 되고, 꺼진 항목의 날짜는 null일 수 있습니다. "
+                    + "결과 확인 종료일(resultCheckDeadLine)은 최종 결과 공개 예약 때 정해지며 예약 전이면 null입니다 "
+                    + "(이 시각이 지나면 [최종 결과 확인하기] → [다음 기수 모집 알림받기]로 전환). "
                     + "로그인 없이 조회할 수 있습니다. 회차가 없으면 404입니다.")
     @GetMapping("/current")
     public ResponseEntity<RoundNoticeResponse> getCurrentNotice() {

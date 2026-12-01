@@ -79,6 +79,26 @@ class RoundNoticeServiceTest {
     }
 
     @Test
+    void 현재_공고_응답에_결과_확인_종료일을_내려준다() {
+        LocalDateTime resultCheckDeadLine = LocalDateTime.of(2027, 3, 25, 23, 59);
+        Round round = Round.builder().build();
+        round.reserveFinalResult(FINAL_RESULT, resultCheckDeadLine);
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        assertThat(service.getCurrentNotice().resultCheckDeadLine()).isEqualTo(resultCheckDeadLine);
+    }
+
+    @Test
+    void 최종_결과_예약_전이면_결과_확인_종료일은_null이다() {
+        Round round = Round.builder().build();
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        assertThat(service.getCurrentNotice().resultCheckDeadLine()).isNull();
+    }
+
+    @Test
     void 기수가_연결되지_않은_회차면_기수는_null이다() {
         Round round = Round.builder().build();
         given(currentRoundFinder.find()).willReturn(round);

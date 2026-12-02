@@ -185,12 +185,13 @@ class ApplicantCsvExportServiceTest {
     }
 
     @Test
-    void UTF8_BOM으로_시작하고_파일명에_회차와_날짜가_들어간다() {
+    void UTF8_BOM으로_시작하고_한글_영문_파일명에_회차와_날짜가_들어간다() {
         CsvFile file = service.export(NO_FILTER, null);
 
         assertThat(new String(file.content(), StandardCharsets.UTF_8)).startsWith("﻿\"이름\"");
         // 기수가 연결되지 않은 회차라 회차 id로 표시
         assertThat(file.fileName()).matches("회차1_지원서_\\d{8}\\.csv");
+        assertThat(file.asciiFileName()).matches("applications_round1_\\d{8}\\.csv");
     }
 
     // ===== 픽스처 =====

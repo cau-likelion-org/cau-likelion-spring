@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -89,7 +90,8 @@ public class ApplicantAdminController {
                     + "면접 가능 시간·확정 면접 일시·확정 면접 장소·서류 결과·면접 결과, 이어서 2단계 문항 열. "
                     + "2단계 문항 열은 roundPartId 필터가 있으면 그 파트들, 없으면 전체 파트의 문항이며 \"[파트] 질문\" 형식이고, "
                     + "다른 파트 문항 칸은 빈칸입니다. 객관식은 보기 내용, 파일 문항은 파일 URL입니다. "
-                    + "UTF-8(BOM) 인코딩이고 노션 CSV 가져오기·엑셀과 호환됩니다. 파일명은 Content-Disposition(filename*)에 \"14기_지원서_20270310.csv\" 형식으로 담깁니다. "
+                    + "UTF-8(BOM) 인코딩이고 노션 CSV 가져오기·엑셀과 호환됩니다. 파일명은 Content-Disposition의 filename*에 \"14기_지원서_20270310.csv\", "
+                    + "filename(한글 미지원 클라이언트용)에 \"applications_14_20270310.csv\" 형식으로 담깁니다. "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @GetMapping("/export")
@@ -110,10 +112,7 @@ public class ApplicantAdminController {
         CsvFile file = applicantCsvExportService.export(condition, roundId);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(file.fileName(), StandardCharsets.UTF_8)
-                        .build()
-                        .toString())
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(file))
                 .body(file.content());
     }
 
@@ -161,4 +160,13 @@ public class ApplicantAdminController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * attachment; filename="applications_14_20270310.csv"; filename*=UTF-8''14%EA%B8%B0_...csv
+     * 브라우저는 filename*(한글)을 우선 쓰고, filename은 한글을 못 읽는 클라이언트용 영문 이름이다
+     * (Spring 기본값은 한글을 _로 바꾼 이름이라 따로 지정).
+     */
+    private static String contentDisposition(CsvFile file) {
+        return ContentDisposition.attachment().filename(file.asciiFileName()).build()
+                + "; filename*=UTF-8''" + UriUtils.encode(file.fileName(), StandardCharsets.UTF_8);
+    }
 }

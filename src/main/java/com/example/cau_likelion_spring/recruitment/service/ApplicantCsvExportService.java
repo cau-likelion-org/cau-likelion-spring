@@ -110,7 +110,8 @@ public class ApplicantCsvExportService {
                 })
                 .toList();
 
-        return new CsvFile(fileName(round), CsvWriter.write(header, rows));
+        String date = LocalDate.now().format(FILE_DATE);
+        return new CsvFile(fileName(round, date), asciiFileName(round, date), CsvWriter.write(header, rows));
     }
 
     private List<String> row(ApplicantSummaryResponse summary, Application application, Result result,
@@ -210,9 +211,17 @@ public class ApplicantCsvExportService {
     }
 
     /** 예: 14기_지원서_20270310.csv (기수가 없는 예전 회차면 회차 id) */
-    private static String fileName(Round round) {
+    private static String fileName(Round round, String date) {
         String roundName = round.getName() == null ? "회차" + round.getId() : round.getName();
-        return roundName + "_지원서_" + LocalDate.now().format(FILE_DATE) + ".csv";
+        return roundName + "_지원서_" + date + ".csv";
+    }
+
+    /** 한글 파일명을 못 읽는 클라이언트용 영문 파일명. 예: applications_14_20270310.csv */
+    private static String asciiFileName(Round round, String date) {
+        String roundName = round.getGeneration() == null
+                ? "round" + round.getId()
+                : String.valueOf(round.getGeneration().getNumber());
+        return "applications_" + roundName + "_" + date + ".csv";
     }
 
     private static String format(LocalDateTime dateTime) {
@@ -223,8 +232,8 @@ public class ApplicantCsvExportService {
         return result == null ? null : result.getLabel();
     }
 
-    /** 다운로드할 CSV (파일명, 내용) */
-    public record CsvFile(String fileName, byte[] content) {
+    /** 다운로드할 CSV (한글 파일명, 영문 파일명, 내용) */
+    public record CsvFile(String fileName, String asciiFileName, byte[] content) {
     }
 
     /** 2단계 문항 열 하나 */

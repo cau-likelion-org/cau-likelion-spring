@@ -53,7 +53,7 @@ import static org.mockito.BDDMockito.given;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ApplicantCsvExportServiceTest {
 
-    private static final ApplicantSearchCondition NO_FILTER = new ApplicantSearchCondition(null, null, null, null, null);
+    private static final ApplicantSearchCondition NO_FILTER = new ApplicantSearchCondition(null, null, null, null);
 
     @Mock private CurrentRoundFinder currentRoundFinder;
     @Mock private ApplicantAdminService applicantAdminService;
@@ -163,7 +163,7 @@ class ApplicantCsvExportServiceTest {
 
     @Test
     void 파트_필터가_있으면_그_파트의_문항_열만_둔다() {
-        ApplicantSearchCondition backendOnly = new ApplicantSearchCondition(null, List.of(5L), null, null, null);
+        ApplicantSearchCondition backendOnly = new ApplicantSearchCondition(null, List.of(5L), null, null);
         given(applicantAdminService.getApplicants(backendOnly, 1L)).willReturn(List.of(
                 summary(kim, kimApplication, ApplicantSubmitStatus.SUBMITTED, null, null)));
 

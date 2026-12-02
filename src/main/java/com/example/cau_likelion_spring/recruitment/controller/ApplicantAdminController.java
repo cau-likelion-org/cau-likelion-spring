@@ -61,7 +61,9 @@ public class ApplicantAdminController {
                     + "결과는 입력 전이면 null입니다. "
                     + "필터·검색은 모두 선택이며, 한 파라미터에 쉼표로 여러 값을 넣으면 하나라도 맞으면 통과(OR), "
                     + "파라미터끼리는 모두 맞아야 통과(AND)합니다. "
-                    + "예) ?submitStatus=SUBMITTED,LATE_SUBMITTED&roundPartId=2&documentResult=PASS&keyword=홍길 "
+                    + "결과 필터(result)는 서류 탈락·서류 합격·최종 탈락·최종 합격 4가지이고, 서류 합격에는 최종 결과가 나온 지원자도 포함됩니다"
+                    + "(보류·미입력은 어느 값에도 해당하지 않음). "
+                    + "예) ?submitStatus=SUBMITTED,LATE_SUBMITTED&roundPartId=2&result=DOCUMENT_PASS&keyword=홍길 "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @GetMapping
@@ -70,15 +72,14 @@ public class ApplicantAdminController {
             @RequestParam(name = "submitStatus", required = false) List<ApplicantSubmitStatus> submitStatuses,
             @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
             @RequestParam(name = "roundPartId", required = false) List<Long> roundPartIds,
-            @Parameter(description = "서류 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
-            @RequestParam(name = "documentResult", required = false) List<ApplicantResultFilter> documentResults,
-            @Parameter(description = "면접 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
-            @RequestParam(name = "finalResult", required = false) List<ApplicantResultFilter> finalResults,
+            @Parameter(description = "결과 (DOCUMENT_FAIL=서류 탈락, DOCUMENT_PASS=서류 합격(최종 결과가 나온 지원자 포함), "
+                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격)")
+            @RequestParam(name = "result", required = false) List<ApplicantResultFilter> results,
             @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
             @RequestParam(required = false) String keyword,
             @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)") @RequestParam(required = false) Long roundId) {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
-                submitStatuses, roundPartIds, documentResults, finalResults, keyword);
+                submitStatuses, roundPartIds, results, keyword);
         return ResponseEntity.ok(applicantAdminService.getApplicants(condition, roundId));
     }
 
@@ -100,15 +101,14 @@ public class ApplicantAdminController {
             @RequestParam(name = "submitStatus", required = false) List<ApplicantSubmitStatus> submitStatuses,
             @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
             @RequestParam(name = "roundPartId", required = false) List<Long> roundPartIds,
-            @Parameter(description = "서류 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
-            @RequestParam(name = "documentResult", required = false) List<ApplicantResultFilter> documentResults,
-            @Parameter(description = "면접 결과 (PASS, FAIL, HOLD, NOT_ENTERED=미입력)")
-            @RequestParam(name = "finalResult", required = false) List<ApplicantResultFilter> finalResults,
+            @Parameter(description = "결과 (DOCUMENT_FAIL=서류 탈락, DOCUMENT_PASS=서류 합격(최종 결과가 나온 지원자 포함), "
+                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격)")
+            @RequestParam(name = "result", required = false) List<ApplicantResultFilter> results,
             @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
             @RequestParam(required = false) String keyword,
             @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)") @RequestParam(required = false) Long roundId) {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
-                submitStatuses, roundPartIds, documentResults, finalResults, keyword);
+                submitStatuses, roundPartIds, results, keyword);
         CsvFile file = applicantCsvExportService.export(condition, roundId);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

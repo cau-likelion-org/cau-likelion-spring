@@ -13,6 +13,14 @@ public record RoundNoticeResponse(
         @Schema(description = "모집 회차 id (수정 API 경로에 사용)")
         Long roundId,
 
+        @Schema(description = "회차명 (기수)", example = "14기")
+        String roundName,
+
+        @Schema(description = "지금 모집 중인 회차(현재 회차)의 공고인지. "
+                + "false면 새 기수 공고가 등록되기 전이라 이전 기수 공고를 보여주는 것이므로, 모집 상태는 '모집 전'으로 처리한다",
+                example = "true")
+        boolean current,
+
         @Schema(description = "서류접수 시작일시")
         LocalDateTime startDate,
 
@@ -35,9 +43,11 @@ public record RoundNoticeResponse(
         List<RoundFaqResponse> faqs
 ) {
     /** faqs는 노출 순서대로 정렬된 상태로 넘겨야 한다 */
-    public static RoundNoticeResponse of(Round round, List<FAQ> faqs) {
+    public static RoundNoticeResponse of(Round round, List<FAQ> faqs, boolean current) {
         return new RoundNoticeResponse(
                 round.getId(),
+                round.getName(),
+                current,
                 round.getStartDate(),
                 round.getDeadLine(),
                 round.getDocumentResultDate(),

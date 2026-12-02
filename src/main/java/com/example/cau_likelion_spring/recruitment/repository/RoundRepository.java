@@ -15,6 +15,12 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
     /** 현재 회차 = 가장 최근에 만든 회차 */
     Optional<Round> findTopByOrderByIdDesc();
 
+    /**
+     * 모집공고가 등록된(서류접수 시작일이 있는) 회차 중 가장 최근에 만든 회차.
+     * 새 기수 회차는 일정 없이 만들어지므로, 그 공고가 등록되기 전까지는 이전 기수 회차가 나온다.
+     */
+    Optional<Round> findTopByStartDateIsNotNullOrderByIdDesc();
+
     /** 전체 회차 (최근에 만든 회차 먼저) */
     List<Round> findAllByOrderByIdDesc();
 

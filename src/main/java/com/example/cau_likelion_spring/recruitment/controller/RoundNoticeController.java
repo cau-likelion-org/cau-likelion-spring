@@ -32,12 +32,24 @@ public class RoundNoticeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(roundNoticeService.createNotice(request));
     }
 
-    @Operation(summary = "현재 모집공고 조회",
+    @Operation(summary = "현재 모집공고 조회 (백오피스용)",
             description = "현재 회차(가장 최근에 만든 회차)의 모집공고 일정과 FAQ(노출 순서대로)를 반환합니다. "
+                    + "새 기수 공고를 등록하기 전이면 일정이 비어 있습니다 (공고 등록·편집 화면용). "
+                    + "지원하기 페이지는 /latest-notice를 사용하세요. "
                     + "로그인 없이 조회할 수 있습니다. 회차가 없으면 404입니다.")
     @GetMapping("/current")
     public ResponseEntity<RoundNoticeResponse> getCurrentNotice() {
         return ResponseEntity.ok(roundNoticeService.getCurrentNotice());
+    }
+
+    @Operation(summary = "최근 모집공고 조회 (지원하기 페이지용)",
+            description = "공고가 등록된 가장 최근 회차의 모집공고 일정과 FAQ(노출 순서대로)를 반환합니다. "
+                    + "새 기수 회차가 만들어졌지만 공고가 아직 등록되지 않았으면 이전 기수 공고를 current=false로 반환합니다 "
+                    + "(이때 모집 상태는 '모집 전'으로 처리). "
+                    + "로그인 없이 조회할 수 있습니다. 공고가 한 번도 등록되지 않았으면 404입니다.")
+    @GetMapping("/latest-notice")
+    public ResponseEntity<RoundNoticeResponse> getLatestNotice() {
+        return ResponseEntity.ok(roundNoticeService.getLatestNotice());
     }
 
     @Operation(summary = "모집공고 수정",

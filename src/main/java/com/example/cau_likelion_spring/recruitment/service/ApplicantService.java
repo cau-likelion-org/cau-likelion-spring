@@ -13,6 +13,8 @@ import com.example.cau_likelion_spring.recruitment.dto.ApplicantMeResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantPasswordResetRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusRequest;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import lombok.RequiredArgsConstructor;
@@ -102,6 +104,24 @@ public class ApplicantService {
         }
         Applicant applicant = findApplicant(currentRoundFinder.find(), jwtTokenProvider.getEmail(token));
         applicant.updatePassword(passwordEncoder.encode(request.getNewPassword()));
+    }
+
+    /**
+     * 0단계에서 이메일 인증을 마친 뒤, 이번 회차에 이 이메일로 지원한 상태를 알려준다 (7.3.1).
+     * 프론트는 이 값으로 계정 생성 / 로그인 안내 / 지원 내역 안내를 나눈다.
+     */
+    public ApplicantStatusResponse getStatus(ApplicantStatusRequest request) {
+        String token = request.getVerificationToken();
+        if (!isVerificationToken(token, EmailVerificationPurpose.SIGNUP)) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_VERIFICATION_TOKEN);
+        }
+        Round round = currentRoundFinder.find();
+        ApplicantStatusResponse.Status status = applicantRepository.findByRoundAndEmail(round, jwtTokenProvider.getEmail(token))
+                .map(applicant -> applicationRepository.existsByApplicantAndRoundPart_Round(applicant, round)
+                        ? ApplicantStatusResponse.Status.APPLIED
+                        : ApplicantStatusResponse.Status.IN_PROGRESS)
+                .orElse(ApplicantStatusResponse.Status.NEW);
+        return ApplicantStatusResponse.of(status);
     }
 
     /** 1단계에서 이름·전화번호·이메일을 수정 불가로 보여주기 위한 본인 정보 조회 */

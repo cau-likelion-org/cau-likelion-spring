@@ -6,6 +6,8 @@ import com.example.cau_likelion_spring.recruitment.dto.ApplicantMeResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantPasswordResetRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusRequest;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusResponse;
 import com.example.cau_likelion_spring.recruitment.service.ApplicantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +37,15 @@ public class ApplicantController {
     @PostMapping
     public ResponseEntity<ApplicantSignupResponse> signup(@Valid @RequestBody ApplicantSignupRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(applicantService.signup(request));
+    }
+
+    @Operation(summary = "지원 상태 조회 (0단계)",
+            description = "이메일 인증을 마친 뒤 verificationToken(용도 SIGNUP)으로 이번 회차의 지원 상태를 조회합니다. "
+                    + "NEW: 계정 없음(계정 생성 진행), IN_PROGRESS: 계정은 있고 제출 전(로그인 후 이어서 작성), "
+                    + "APPLIED: 제출 완료(지원 내역 확인). 토큰이 유효하지 않거나 용도가 다르면 400입니다.")
+    @PostMapping("/status")
+    public ResponseEntity<ApplicantStatusResponse> getStatus(@Valid @RequestBody ApplicantStatusRequest request) {
+        return ResponseEntity.ok(applicantService.getStatus(request));
     }
 
     @Operation(summary = "지원자 로그인",

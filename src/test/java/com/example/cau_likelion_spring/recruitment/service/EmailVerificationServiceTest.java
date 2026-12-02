@@ -31,6 +31,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationServiceTest {
@@ -81,18 +82,13 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    void 가입_용도는_이미_가입한_이메일이면_인증번호를_보내지_않는다() {
-        Round round = Round.builder().build();
-        given(currentRoundFinder.find()).willReturn(round);
-        willThrow(new CustomException(ErrorCode.RECRUITMENT_APPLICATION_IN_PROGRESS))
-                .given(applicantService).validateEmailAvailable(round, EMAIL);
+    void 가입_용도는_계정_여부를_확인하지_않고_보낸다() {
+        given(emailVerificationStore.find(EMAIL, PURPOSE)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> emailVerificationService.send(sendRequest(EMAIL)))
-                .isInstanceOf(CustomException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICATION_IN_PROGRESS);
+        emailVerificationService.send(sendRequest(EMAIL));
 
-        verify(emailVerificationStore, never()).save(any());
-        verify(emailVerificationMailSender, never()).send(any(), any(), any());
+        verifyNoInteractions(applicantService, currentRoundFinder);
+        verify(emailVerificationMailSender).send(eq(EMAIL), any(), eq(CODE_TTL));
     }
 
     @Test

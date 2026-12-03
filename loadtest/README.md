@@ -132,3 +132,65 @@ k6 run -e VU_LEVELS=300,500,800,1000 loadtest/mixed.js
 ### 개선 후
 
 (N+1 해결, rate limit 적용 후 같은 시나리오로 측정해서 채운다)
+
+---
+
+# 리크루팅 시나리오
+
+모집 기간에 요청이 몰리는 순간 3개를 재현한다. 위 공개 API 테스트와 같은 서버 환경(`docker-compose.loadtest.yml`), 같은 판정 기준(p95 < 1초, 실패율 < 1%)을 쓴다.
+
+## 파일 구성
+
+| 파일 | 역할 |
+|---|---|
+| `seed-recruitment.sql` | 기수 906 회차 (접수 중 + 서류 결과 공개됨), 파트 2개, 문항, 지원자 300명 (`lt-r{번호}@test.com` / `test1234`) |
+| `cleanup-recruitment.sql` | 위 데이터와 테스트 중 생긴 지원서만 삭제 |
+| `lib/recruitment.js` | 로그인, 회차 정보 조회, 업로드 주소 발급 + S3 업로드, 제출 |
+| `files/` | 업로드용 작은 파일 (PNG 68B, PDF 193B) |
+| `recruitment-apply-page.js` | ① 지원하기 페이지 조회: 공고 → 폼 선택지 → 면접 시간 → 문항 (10 → 50 → 100 → 200명) |
+| `recruitment-submit.js` | ② 마감 직전 제출: 201~300번 100명이 동시에 로그인 → 파일 2개 업로드 → 제출 |
+| `recruitment-result-open.js` | ③ 결과 공개 순간: 1~300번이 10초 안에 몰려서 로그인 → 서류 결과 조회 |
+| `monitor.sh` | 테스트 중 서버 컨테이너 CPU·메모리를 1초마다 CSV로 기록 |
+
+## 실행 순서
+
+```bash
+# 1. 운영과 같은 제한으로 서버 실행 (GC 로그 포함)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d --build
+
+# 2. 테스트 데이터 넣기 (한글이 깨지지 않게 utf8mb4)
+set -a; source .env; set +a
+docker exec -i chunghaha-db mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < loadtest/seed-recruitment.sql
+
+# 3. 시나리오마다: 다른 터미널에서 모니터링을 켜고 k6 실행
+./loadtest/monitor.sh recruitment-apply-page        # 터미널 A
+k6 run loadtest/recruitment-apply-page.js           # 터미널 B
+#    k6가 끝나면 터미널 A에서 Ctrl+C
+
+./loadtest/monitor.sh recruitment-result-open
+k6 run loadtest/recruitment-result-open.js
+
+./loadtest/monitor.sh recruitment-submit
+k6 run loadtest/recruitment-submit.js               # 다시 돌리려면 cleanup → seed 후
+
+# 4. GC 로그 꺼내기 (서버 재시작 전까지 누적되므로 시나리오마다 서버를 다시 띄우면 구분이 쉽다)
+docker cp chunghaha-backend:/tmp/gc.log loadtest/results/gc-recruitment.log
+
+# 5. 정리
+docker exec -i chunghaha-db mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < loadtest/cleanup-recruitment.sql
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml down
+```
+
+- 결과 공개 시나리오는 제출 시나리오보다 **먼저** 돌린다 (제출 후엔 201~300번이 "평가 중"으로 바뀜)
+- 제출 시나리오는 실제 S3 버킷에 작은 파일을 올린다. `recruitment/tmp/`는 하루 뒤 자동 삭제되고, 정식 폴더(`recruitment/{회차 id}/`)는 콘솔에서 지운다
+- 로컬(맥)에서는 운영처럼 스왑이 생기지 않으므로, 스왑 영향은 운영과 같은 EC2에서 확인해야 한다
+
+## 결과 기록
+
+### 개선 전
+
+(측정 후 채운다)
+
+### 개선 후
+
+(JVM·Tomcat 설정 조정 후 같은 시나리오로 측정해서 채운다)

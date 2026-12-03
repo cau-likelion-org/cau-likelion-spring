@@ -17,3 +17,7 @@ services:
   backend:
     mem_limit: 700m
     cpus: 2
+    environment:
+      # GC 로그 (GC가 얼마나 자주, 얼마나 오래 멈췄는지). Dockerfile을 바꾸지 않고 JVM 옵션을 더한다.
+      # 테스트 후 꺼내기: docker cp chunghaha-backend:/tmp/gc.log loadtest/results/gc-{이름}.log
+      JAVA_TOOL_OPTIONS: "-Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags:filecount=1,filesize=50m"

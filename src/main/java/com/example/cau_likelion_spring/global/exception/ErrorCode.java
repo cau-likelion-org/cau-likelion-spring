@@ -131,6 +131,7 @@ public enum ErrorCode {
     RECRUITMENT_INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 유효하지 않습니다. 다시 인증해주세요."),
     RECRUITMENT_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     RECRUITMENT_EMAIL_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "인증번호는 잠시 후 다시 요청해주세요."),
+    RECRUITMENT_UPLOAD_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "업로드 요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
     RECRUITMENT_EMAIL_SEND_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "인증번호 이메일 발송에 실패했습니다."),
     RECRUITMENT_EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료되었습니다."),
     RECRUITMENT_EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 일치하지 않습니다."),

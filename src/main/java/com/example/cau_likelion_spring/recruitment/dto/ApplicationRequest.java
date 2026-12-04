@@ -44,7 +44,7 @@ public class ApplicationRequest {
     @NotNull
     private EnrollmentStatus enrollment;
 
-    /** 포탈 내정보수정 캡처 URL (업로드 API가 돌려준 URL) */
+    /** 포탈 내정보수정 캡처 파일 키 (업로드 주소 발급 API가 돌려준 key, recruitment/tmp/...) */
     @NotBlank
     @Size(max = 255)
     private String capInfo;

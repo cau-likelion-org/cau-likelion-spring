@@ -8,6 +8,7 @@ import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
+import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
@@ -65,6 +66,7 @@ public class ApplicantAdminService {
     private final CurrentRoundFinder currentRoundFinder;
     private final ApplicantDataEraser applicantDataEraser;
     private final StatsSnapshotService statsSnapshotService;
+    private final RecruitmentFileStorage recruitmentFileStorage;
 
     /**
      * 현재 회차 지원자의 제출 내용 상세.
@@ -92,7 +94,8 @@ public class ApplicantAdminService {
                 application.getSource(),
                 application.getRoundPart().getId(),
                 application.getRoundPart().getPart(),
-                application.getCapInfo(),
+                toViewUrl(application.getCapInfo()),
+                recruitmentFileStorage.fileNameOf(application.getCapInfo()),
                 findInterviewTimes(applicant, round),
                 findAnswers(application));
     }
@@ -185,15 +188,31 @@ public class ApplicantAdminService {
                         return new ApplicantDetailResponse.AnswerDetail(
                                 partQuestion.question().getId(), partQuestion.type(),
                                 partQuestion.option().getQuestion(), partQuestion.option().getDetail(),
-                                partQuestion.isRequired(), null,
+                                partQuestion.isRequired(), null, null,
                                 toSelectedOptions(answer, partQuestion.choices()));
                     }
+                    boolean file = partQuestion.type() == QuestionType.FILE;
                     return new ApplicantDetailResponse.AnswerDetail(
                             partQuestion.question().getId(), partQuestion.type(),
                             partQuestion.script().getQuestion(), partQuestion.script().getDetail(),
-                            partQuestion.isRequired(), answer, List.of());
+                            partQuestion.isRequired(),
+                            file ? toViewUrl(answer) : answer,
+                            file ? recruitmentFileStorage.fileNameOf(answer) : null,
+                            List.of());
                 })
                 .toList();
+    }
+
+    /**
+     * 리크루팅 파일 키를 10분짜리 열람 주소로 바꾼다 (포탈 캡처, 파일 문항 답변).
+     * recruitment/ 경로는 비공개라 DB의 키를 그대로 주면 프론트가 열 수 없다.
+     * 리크루팅 파일 키가 아닌 값(예전 데이터의 공개 URL, 빈 값)은 그대로 둔다.
+     */
+    private String toViewUrl(String value) {
+        if (!recruitmentFileStorage.isRecruitmentKey(value)) {
+            return value;
+        }
+        return recruitmentFileStorage.createViewUrl(value).toString();
     }
 
     /** "21,23" → 고른 순서대로 보기 id·내용 (지금 문항에 없는 id는 건너뛴다) */

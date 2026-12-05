@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -71,6 +72,18 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(ErrorCode.FILE_SIZE_EXCEEDED.getHttpStatus())
                 .body(ErrorResponse.of(ErrorCode.FILE_SIZE_EXCEEDED));
+    }
+
+    /**
+     * 요청 본문(JSON)을 읽을 수 없을 때 (본문이 비어 있음, JSON 문법 오류, 필드 타입이 안 맞음 등).
+     * 처리하지 않으면 아래 Exception 핸들러로 넘어가 500과 스택 트레이스가 남으므로, 400과 한 줄 로그로 끝낸다.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(HttpMessageNotReadableException e, HttpServletRequest request) {
+        log.warn("Unreadable request body: {} {}", request.getMethod(), request.getRequestURI());
+
+        return ResponseEntity.status(ErrorCode.INVALID_REQUEST_BODY.getHttpStatus())
+                .body(ErrorResponse.of(ErrorCode.INVALID_REQUEST_BODY));
     }
 
     /**

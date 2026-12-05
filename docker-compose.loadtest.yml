@@ -20,4 +20,18 @@ services:
     environment:
       # GC 로그 (GC가 얼마나 자주, 얼마나 오래 멈췄는지). Dockerfile을 바꾸지 않고 JVM 옵션을 더한다.
       # 테스트 후 꺼내기: docker cp chunghaha-backend:/tmp/gc.log loadtest/results/gc-{이름}.log
-      JAVA_TOOL_OPTIONS: "-Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags:filecount=1,filesize=50m"
+      # 메모리 항목별 사용량(NMT): 런타임 이미지(JRE)에 jcmd가 없어서, JVM이 종료될 때 요약을 로그로 출력하게 한다.
+      # 테스트 직후 docker stop chunghaha-backend → docker logs chunghaha-backend 끝부분에 "Native Memory Tracking" 표가 찍힌다.
+      JAVA_TOOL_OPTIONS: >-
+        -Xlog:gc*:file=/tmp/gc.log:time,uptime,level,tags:filecount=1,filesize=50m
+        -XX:NativeMemoryTracking=summary
+        -XX:+UnlockDiagnosticVMOptions
+        -XX:+PrintNMTStatistics
+        -Xss512k
+      # [메모리 조정 1차] 스레드 관련 (#251)
+      # - Tomcat 최대 스레드 200 → 100: CPU 2개 서버에서 스레드 228개까지 늘며 스택·malloc 영역으로 메모리를 낭비함
+      #   (50은 메모리 −120MB였지만 200명 조회 p95가 59ms → 807ms로 느려져 100으로 재측정)
+      # - 스레드 스택 1MB → 512KB (위 -Xss512k)
+      # - glibc malloc 영역 수 제한: 스레드마다 영역을 따로 잡아 반납되지 않고 남는 것 방지
+      SERVER_TOMCAT_THREADS_MAX: "${TOMCAT_THREADS:-100}"
+      MALLOC_ARENA_MAX: "2"

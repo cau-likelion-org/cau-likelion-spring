@@ -2,6 +2,7 @@ package com.example.cau_likelion_spring.recruitment.repository;
 
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +24,13 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
 
     /** 전체 회차 (최근에 만든 회차 먼저) */
     List<Round> findAllByOrderByIdDesc();
+
+    /**
+     * 회차를 기수와 함께 조회한다.
+     * 모집공고 수정은 FAQ를 지울 때 영속성 컨텍스트를 비우므로(deleteAllByRound), 응답에 쓰는 기수를 미리 불러둔다.
+     */
+    @EntityGraph(attributePaths = "generation")
+    Optional<Round> findWithGenerationById(Long id);
 
     /** 결과 확인 종료일이 정해진 회차 (지원자 데이터 파기 대상 후보, 오래된 회차 먼저) */
     List<Round> findAllByResultCheckDeadLineIsNotNullOrderByIdAsc();

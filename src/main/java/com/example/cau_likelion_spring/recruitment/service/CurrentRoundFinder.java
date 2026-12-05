@@ -27,6 +27,19 @@ public class CurrentRoundFinder {
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND, "진행 중인 모집 회차가 없습니다."));
     }
 
+    /**
+     * roundId가 없으면 현재 회차, 있으면 그 회차 (지난 회차 조회용, 없는 id면 404).
+     * 백오피스 조회 API(대시보드, 지원자 목록·상세, 결과 공개 현황)에서 지난 회차를 볼 때 쓴다.
+     */
+    public Round findOrCurrent(Long roundId) {
+        if (roundId == null) {
+            return find();
+        }
+        return roundRepository.findById(roundId)
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND,
+                        "존재하지 않는 모집 회차입니다. roundId=" + roundId));
+    }
+
     /** 요청한 파트가 해당 회차의 파트인지 확인하고 반환한다 */
     public RoundPart findRoundPart(Round round, Long roundPartId) {
         return roundPartRepository.findById(roundPartId)

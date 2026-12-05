@@ -112,6 +112,7 @@ class RoundNoticeServiceTest {
         Round round = roundWithGeneration(15);
         given(roundRepository.findWithGenerationById(1L)).willReturn(Optional.of(round));
         given(roundFaqRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));
+        given(currentRoundFinder.find()).willReturn(round);
 
         RoundNoticeResponse response = service.updateNotice(1L, request(INTERVIEW_END, FINAL_RESULT, OT));
 

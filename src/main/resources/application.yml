@@ -9,3 +9,10 @@ spring:
       # 실제 저장 용량은 S3Uploader의 리사이징을 거쳐 훨씬 작아짐 - 이 값은 "원본 업로드 허용치"일 뿐
       max-file-size: 22MB
       max-request-size: 22MB
+
+server:
+  tomcat:
+    threads:
+      # 기본 200 → 100. 운영 서버(t3.micro)는 CPU 2개라 스레드 200·100·50의 응답 속도가 같았고,
+      # 스레드가 많을수록 스택·malloc 영역으로 메모리(힙 외)만 늘어남 (부하 테스트 실측, #251)
+      max: 100

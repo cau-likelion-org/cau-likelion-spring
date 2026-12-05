@@ -6,7 +6,8 @@
 #
 # 운영과 맞춘 값
 # - mem_limit: docker-compose.prod.yml과 동일 (700m)
-# - JVM 힙(-Xmx400m): Dockerfile ENTRYPOINT에 있어서 같은 이미지를 쓰면 자동으로 동일
+# - JVM 메모리 옵션(힙 300MB, 스택 512KB, malloc 영역 2개)과 Tomcat 스레드(100):
+#   Dockerfile·application.yml에 있어서 같은 이미지를 쓰면 자동으로 동일
 # - cpus: t3.micro vCPU 수 (2)
 #
 # 운영과 맞출 수 없는 값 (결과 해석 시 주의)
@@ -27,11 +28,5 @@ services:
         -XX:NativeMemoryTracking=summary
         -XX:+UnlockDiagnosticVMOptions
         -XX:+PrintNMTStatistics
-        -Xss512k
-      # [메모리 조정 1차] 스레드 관련 (#251)
-      # - Tomcat 최대 스레드 200 → 100: CPU 2개 서버에서 스레드 228개까지 늘며 스택·malloc 영역으로 메모리를 낭비함
-      #   (50은 메모리 −120MB였지만 200명 조회 p95가 59ms → 807ms로 느려져 100으로 재측정)
-      # - 스레드 스택 1MB → 512KB (위 -Xss512k)
-      # - glibc malloc 영역 수 제한: 스레드마다 영역을 따로 잡아 반납되지 않고 남는 것 방지
+      # 스레드 수를 바꿔 비교할 때만: TOMCAT_THREADS=200 ./loadtest/run-memory.sh t200 (기본은 application.yml의 100)
       SERVER_TOMCAT_THREADS_MAX: "${TOMCAT_THREADS:-100}"
-      MALLOC_ARENA_MAX: "2"

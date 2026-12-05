@@ -185,7 +185,7 @@ class ApplicantDetailTest {
         given(partQuestionLoader.load(backend)).willReturn(List.of());
         given(interviewAnswerRepository.findAllByApplication(application)).willReturn(List.of());
 
-        ApplicantDetailResponse response = service.getApplicantDetail(7L);
+        ApplicantDetailResponse response = service.getApplicantDetail(7L, null);
 
         assertThat(response.capInfo()).isEqualTo(LEGACY_URL);
         assertThat(response.capInfoFileName()).isNull();

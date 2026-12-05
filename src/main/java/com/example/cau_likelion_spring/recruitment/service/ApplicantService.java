@@ -13,6 +13,8 @@ import com.example.cau_likelion_spring.recruitment.dto.ApplicantMeResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantPasswordResetRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupResponse;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusRequest;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import lombok.RequiredArgsConstructor;
@@ -70,16 +72,17 @@ public class ApplicantService {
 
     /**
      * 현재 회차 계정으로 로그인하고 지원자 토큰을 발급한다 (7.3.2).
-     * 가입 여부를 알려주지 않도록 이메일이 없을 때와 비밀번호가 틀릴 때를 같은 오류로 응답한다.
+     * 계정이 없을 때(404)와 비밀번호가 틀릴 때(401)를 구분해 응답한다.
      * 접수 기간 안의 로그인일 때만 폼 진입 시각을 갱신한다 (마감 후 로그인으로 지각 제출 자격이 바뀌지 않도록).
      */
     @Transactional
     public ApplicantLoginResponse login(ApplicantLoginRequest request) {
         String email = request.getEmail().toLowerCase(Locale.ROOT);
         Round round = currentRoundFinder.find();
-        Applicant applicant = applicantRepository.findByRoundAndEmail(round, email)
-                .filter(found -> passwordEncoder.matches(request.getPassword(), found.getPassword()))
-                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_LOGIN_FAILED));
+        Applicant applicant = findApplicant(round, email);
+        if (!passwordEncoder.matches(request.getPassword(), applicant.getPassword())) {
+            throw new CustomException(ErrorCode.RECRUITMENT_LOGIN_FAILED);
+        }
 
         LocalDateTime now = LocalDateTime.now();
         if (round.isInApplyPeriod(now)) {
@@ -90,7 +93,7 @@ public class ApplicantService {
 
     /**
      * 이메일 인증을 마친 지원자의 비밀번호를 바꾼다 (7.3.4). 대상은 인증 완료 토큰에 담긴 이메일의 현재 회차 계정이다.
-     * 가입 여부를 알려주지 않도록, 계정이 없어도 오류 없이 끝낸다.
+     * 계정이 없으면 404로 거절한다.
      * 마감 후에도 결과 확인을 위해 로그인해야 하므로 접수 기간은 확인하지 않는다.
      */
     @Transactional
@@ -99,8 +102,26 @@ public class ApplicantService {
         if (!isVerificationToken(token, EmailVerificationPurpose.PASSWORD_RESET)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_VERIFICATION_TOKEN);
         }
-        applicantRepository.findByRoundAndEmail(currentRoundFinder.find(), jwtTokenProvider.getEmail(token))
-                .ifPresent(applicant -> applicant.updatePassword(passwordEncoder.encode(request.getNewPassword())));
+        Applicant applicant = findApplicant(currentRoundFinder.find(), jwtTokenProvider.getEmail(token));
+        applicant.updatePassword(passwordEncoder.encode(request.getNewPassword()));
+    }
+
+    /**
+     * 0단계에서 이메일 인증을 마친 뒤, 이번 회차에 이 이메일로 지원한 상태를 알려준다 (7.3.1).
+     * 프론트는 이 값으로 계정 생성 / 로그인 안내 / 지원 내역 안내를 나눈다.
+     */
+    public ApplicantStatusResponse getStatus(ApplicantStatusRequest request) {
+        String token = request.getVerificationToken();
+        if (!isVerificationToken(token, EmailVerificationPurpose.SIGNUP)) {
+            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_VERIFICATION_TOKEN);
+        }
+        Round round = currentRoundFinder.find();
+        ApplicantStatusResponse.Status status = applicantRepository.findByRoundAndEmail(round, jwtTokenProvider.getEmail(token))
+                .map(applicant -> applicationRepository.existsByApplicantAndRoundPart_Round(applicant, round)
+                        ? ApplicantStatusResponse.Status.APPLIED
+                        : ApplicantStatusResponse.Status.IN_PROGRESS)
+                .orElse(ApplicantStatusResponse.Status.NEW);
+        return ApplicantStatusResponse.of(status);
     }
 
     /** 1단계에서 이름·전화번호·이메일을 수정 불가로 보여주기 위한 본인 정보 조회 */
@@ -121,6 +142,16 @@ public class ApplicantService {
             }
             throw new CustomException(ErrorCode.RECRUITMENT_APPLICATION_IN_PROGRESS);
         });
+    }
+
+    /** 해당 회차에 이 이메일의 계정이 있는지 확인한다 (비밀번호 재설정 인증번호 발송 전) */
+    public void validateAccountExists(Round round, String email) {
+        findApplicant(round, email);
+    }
+
+    private Applicant findApplicant(Round round, String email) {
+        return applicantRepository.findByRoundAndEmail(round, email)
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND));
     }
 
     /** 가입 용도로 이 이메일을 인증하고 받은 토큰인지 확인한다 */

@@ -48,7 +48,10 @@ public class Application extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     private EnrollmentStatus enrollment;
 
-    /** 캡처/정보 URL */
+    /**
+     * 포탈 내정보수정 캡처의 S3 키 (recruitment/{회차}/{지원자}/{랜덤}.{확장자}).
+     * 비공개 경로라 URL이 아닌 키를 저장하고, 볼 때는 RecruitmentFileStorage.createViewUrl로 열람 주소를 만든다.
+     */
     private String capInfo;
 
     @Enumerated(EnumType.STRING)

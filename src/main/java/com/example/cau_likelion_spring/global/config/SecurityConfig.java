@@ -20,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
@@ -50,8 +51,11 @@ public class SecurityConfig {
 
     /** 리크루팅 지원자 계정 비밀번호 암호화용 (회원은 구글 로그인이라 비밀번호가 없음) */
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public PasswordEncoder passwordEncoder(
+            @Value("${app.password-encoder.max-concurrent:2}") int maxConcurrent,
+            @Value("${app.password-encoder.wait-timeout:15s}") Duration waitTimeout) {
+        // BCrypt 동시 계산 수 제한 (로그인 몰림 대비, ConcurrencyLimitedPasswordEncoder 참고)
+        return new ConcurrencyLimitedPasswordEncoder(new BCryptPasswordEncoder(), maxConcurrent, waitTimeout);
     }
 
     @Bean
@@ -75,15 +79,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/applications/student-number/check").hasRole("APPLICANT")
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/applications").hasRole("APPLICANT")
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/applications/me").hasRole("APPLICANT")
+                        .requestMatchers(HttpMethod.POST, "/api/recruitment/uploads/presign").hasRole("APPLICANT")
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/interview-times").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/applications/form-options").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/questions").permitAll()
                         // 모집공고(일정)는 지원 전 비로그인 방문자도 봐야 함
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/rounds/current").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/recruitment/rounds/latest-notice").permitAll()
                         // 지원자 로그인 전(계정 생성·비밀번호 재설정)에 쓰는 이메일 인증
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/email-verifications", "/api/recruitment/email-verifications/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/applicants", "/api/recruitment/applicants/login",
-                                "/api/recruitment/applicants/password-reset").permitAll()
+                                "/api/recruitment/applicants/password-reset", "/api/recruitment/applicants/status").permitAll()
                         // 지원자 전용 API: anyRequest는 회원 역할만 통과시키므로 지원자 토큰용 규칙을 따로 둔다
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/applicants/me").hasRole("APPLICANT")
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/results/document", "/api/recruitment/results/final").hasRole("APPLICANT")

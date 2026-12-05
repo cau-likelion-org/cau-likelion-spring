@@ -45,8 +45,9 @@ public class ResultPublishService {
 
     // ===== 서류 결과 =====
 
-    public ResultPublishResponse getDocumentPublishStatus() {
-        return buildDocumentResponse(currentRoundFinder.find(), LocalDateTime.now());
+    /** roundId가 없으면 현재 회차 (지난 회차는 조회만 가능) */
+    public ResultPublishResponse getDocumentPublishStatus(Long roundId) {
+        return buildDocumentResponse(currentRoundFinder.findOrCurrent(roundId), LocalDateTime.now());
     }
 
     @Transactional
@@ -79,8 +80,9 @@ public class ResultPublishService {
 
     // ===== 최종 결과 =====
 
-    public ResultPublishResponse getFinalPublishStatus() {
-        return buildFinalResponse(currentRoundFinder.find(), LocalDateTime.now());
+    /** roundId가 없으면 현재 회차 (지난 회차는 조회만 가능) */
+    public ResultPublishResponse getFinalPublishStatus(Long roundId) {
+        return buildFinalResponse(currentRoundFinder.findOrCurrent(roundId), LocalDateTime.now());
     }
 
     @Transactional

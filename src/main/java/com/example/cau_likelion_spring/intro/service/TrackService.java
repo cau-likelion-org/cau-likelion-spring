@@ -3,6 +3,7 @@ package com.example.cau_likelion_spring.intro.service;
 import com.example.cau_likelion_spring.intro.domain.Track;
 import com.example.cau_likelion_spring.intro.dto.TrackRequestDto;
 import com.example.cau_likelion_spring.intro.dto.TrackResponseDto;
+import com.example.cau_likelion_spring.intro.repository.CurriculumRepository;
 import com.example.cau_likelion_spring.intro.repository.TrackRepository;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
@@ -18,6 +19,7 @@ import java.util.List;
 public class TrackService {
 
     private final TrackRepository trackRepository;
+    private final CurriculumRepository curriculumRepository;
 
     @Transactional
     public TrackResponseDto createTrack(TrackRequestDto request) {
@@ -44,9 +46,15 @@ public class TrackService {
         return TrackResponseDto.from(track);
     }
 
+    /**
+     * 트랙을 삭제한다. 커리큘럼이 트랙을 외래키로 가리키므로, 그 트랙의 커리큘럼을 먼저 지운 뒤 트랙을 지운다
+     * (같은 트랜잭션이라 중간에 실패하면 둘 다 취소된다).
+     */
     @Transactional
     public void deleteTrack(Long id) {
-        trackRepository.delete(findTrackById(id));
+        Track track = findTrackById(id);
+        curriculumRepository.deleteAllByTrack(track);
+        trackRepository.delete(track);
     }
 
     private Track findTrackById(Long id) {

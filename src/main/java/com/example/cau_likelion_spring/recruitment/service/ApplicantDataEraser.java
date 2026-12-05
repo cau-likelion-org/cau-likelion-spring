@@ -1,6 +1,5 @@
 package com.example.cau_likelion_spring.recruitment.service;
 
-import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
@@ -37,19 +36,19 @@ public class ApplicantDataEraser {
     private final ResultRepository resultRepository;
     private final ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
     private final InterviewAnswerRepository interviewAnswerRepository;
-    private final S3Uploader s3Uploader;
+    private final RecruitmentFileStorage recruitmentFileStorage;
 
     /**
      * 지원자들의 데이터를 모두 지운다 (호출한 쪽 트랜잭션에 참여).
      * S3 파일은 트랜잭션이 커밋된 뒤에 지운다 → DB 삭제가 롤백되면 파일도 남는다.
-     * 파일 삭제 실패는 다른 도메인과 같이 로그만 남기고 진행한다 (S3Uploader.deleteByUrl).
+     * 파일 삭제 실패는 로그만 남기고 진행한다 (RecruitmentFileStorage.deleteQuietly).
      */
     @Transactional
     public void erase(Collection<Applicant> applicants) {
         if (applicants.isEmpty()) {
             return;
         }
-        List<String> uploadedFileUrls = findUploadedFileUrls(applicants);
+        List<String> uploadedFileKeys = findUploadedFileKeys(applicants);
 
         resultRepository.deleteAllByApplicantIn(applicants);
         interviewAnswerRepository.deleteAllByApplicantIn(applicants);
@@ -57,37 +56,37 @@ public class ApplicantDataEraser {
         applicationRepository.deleteAllByApplicantIn(applicants);
         applicantRepository.deleteAllByIdInBatch(applicants.stream().map(Applicant::getId).toList());
 
-        deleteFilesAfterCommit(uploadedFileUrls);
+        deleteFilesAfterCommit(uploadedFileKeys);
     }
 
     /**
-     * 지원자들이 올린 파일 URL (포탈 캡처 + 파일 문항 답변).
-     * S3Uploader.deleteByUrl은 URL의 경로를 그대로 키로 써서 지우므로 우리 버킷 URL만 남긴다
-     * (제출 때도 버킷 URL만 받지만, 외부 URL이 섞이면 같은 경로의 다른 파일을 지울 수 있어 한 번 더 거른다).
+     * 지원자들이 올린 파일의 S3 키 (포탈 캡처 + 파일 문항 답변).
+     * 제출 때 정식 폴더(recruitment/{회차}/{지원자}/...)로 옮긴 키가 저장되므로, 그 형식인 값만 남긴다
+     * (예전 데이터의 공개 URL이나 빈 값은 건너뛴다).
      */
-    private List<String> findUploadedFileUrls(Collection<Applicant> applicants) {
+    private List<String> findUploadedFileKeys(Collection<Applicant> applicants) {
         List<Application> applications = applicationRepository.findAllByApplicantIn(applicants);
         if (applications.isEmpty()) {
             return List.of();
         }
-        List<String> urls = new ArrayList<>();
-        applications.forEach(application -> urls.add(application.getCapInfo()));
-        urls.addAll(interviewAnswerRepository.findAnswersByApplicationInAndQuestionType(applications, QuestionType.FILE));
-        return urls.stream().filter(s3Uploader::isBucketUrl).toList();
+        List<String> values = new ArrayList<>();
+        applications.forEach(application -> values.add(application.getCapInfo()));
+        values.addAll(interviewAnswerRepository.findAnswersByApplicationInAndQuestionType(applications, QuestionType.FILE));
+        return values.stream().filter(recruitmentFileStorage::isRecruitmentKey).toList();
     }
 
-    private void deleteFilesAfterCommit(List<String> urls) {
-        if (urls.isEmpty()) {
+    private void deleteFilesAfterCommit(List<String> keys) {
+        if (keys.isEmpty()) {
             return;
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            urls.forEach(s3Uploader::deleteByUrl);
+            keys.forEach(recruitmentFileStorage::deleteQuietly);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                urls.forEach(s3Uploader::deleteByUrl);
+                keys.forEach(recruitmentFileStorage::deleteQuietly);
             }
         });
     }

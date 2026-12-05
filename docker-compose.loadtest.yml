@@ -17,3 +17,6 @@ services:
   backend:
     mem_limit: 700m
     cpus: 2
+    environment:
+      # k6는 IP 하나로 수백 명을 흉내 내므로 IP별 요청 제한(RateLimitFilter)을 끈다
+      RATE_LIMIT_ENABLED: "false"

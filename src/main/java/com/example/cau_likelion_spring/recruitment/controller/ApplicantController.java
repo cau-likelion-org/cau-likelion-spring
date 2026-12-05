@@ -39,7 +39,7 @@ public class ApplicantController {
 
     @Operation(summary = "지원자 로그인",
             description = "이번 회차 계정의 이메일·비밀번호로 로그인하고 지원자 토큰(accessToken)을 반환합니다. "
-                    + "이메일이 없거나 비밀번호가 틀리면 구분 없이 401입니다.")
+                    + "이번 회차에 계정이 없으면 404(RECRUITMENT_APPLICANT_NOT_FOUND), 비밀번호가 틀리면 401(RECRUITMENT_LOGIN_FAILED)입니다.")
     @PostMapping("/login")
     public ResponseEntity<ApplicantLoginResponse> login(@Valid @RequestBody ApplicantLoginRequest request) {
         return ResponseEntity.ok(applicantService.login(request));
@@ -48,7 +48,7 @@ public class ApplicantController {
     @Operation(summary = "지원자 비밀번호 재설정",
             description = "이메일 인증을 마친 뒤 verificationToken(용도 PASSWORD_RESET)과 새 비밀번호로 요청합니다. "
                     + "토큰에 담긴 이메일의 이번 회차 계정 비밀번호를 바꾸며, 성공하면 본문 없이 204입니다. "
-                    + "가입 여부를 알려주지 않도록 계정이 없는 이메일이어도 204입니다.")
+                    + "이번 회차에 계정이 없는 이메일이면 404(RECRUITMENT_APPLICANT_NOT_FOUND)입니다.")
     @PostMapping("/password-reset")
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody ApplicantPasswordResetRequest request) {
         applicantService.resetPassword(request);

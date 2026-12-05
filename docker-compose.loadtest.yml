@@ -19,6 +19,8 @@ services:
     mem_limit: 700m
     cpus: 2
     environment:
+      # k6는 IP 하나로 수백 명을 흉내 내므로 IP별 요청 제한(RateLimitFilter)을 끈다
+      RATE_LIMIT_ENABLED: "false"
       # GC 로그 (GC가 얼마나 자주, 얼마나 오래 멈췄는지). Dockerfile을 바꾸지 않고 JVM 옵션을 더한다.
       # 테스트 후 꺼내기: docker cp chunghaha-backend:/tmp/gc.log loadtest/results/gc-{이름}.log
       # 메모리 항목별 사용량(NMT): 런타임 이미지(JRE)에 jcmd가 없어서, JVM이 종료될 때 요약을 로그로 출력하게 한다.

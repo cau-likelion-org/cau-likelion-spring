@@ -20,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
@@ -50,8 +51,11 @@ public class SecurityConfig {
 
     /** 리크루팅 지원자 계정 비밀번호 암호화용 (회원은 구글 로그인이라 비밀번호가 없음) */
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public PasswordEncoder passwordEncoder(
+            @Value("${app.password-encoder.max-concurrent:2}") int maxConcurrent,
+            @Value("${app.password-encoder.wait-timeout:15s}") Duration waitTimeout) {
+        // BCrypt 동시 계산 수 제한 (로그인 몰림 대비, ConcurrencyLimitedPasswordEncoder 참고)
+        return new ConcurrencyLimitedPasswordEncoder(new BCryptPasswordEncoder(), maxConcurrent, waitTimeout);
     }
 
     @Bean

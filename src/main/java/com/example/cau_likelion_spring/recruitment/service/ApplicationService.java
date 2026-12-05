@@ -86,17 +86,48 @@ public class ApplicationService {
      * 지각 여부는 저장하지 않고 제출 일시와 마감 시각으로 계산한다.
      * 학번 중복은 DB 유니크 없이 조회로 막으므로, 거의 동시에 들어온 같은 학번은 둘 다 저장될 수 있다.
      *
-     * 처리 순서 (S3 작업이 DB 연결을 오래 잡지 않도록 트랜잭션을 나눈다)
-     * ① 검증 (기간, 파트, 면접 시간, 중복, 답변)      ─ DB 읽기
-     * ② 파일 확인 → 임시 폴더에서 정식 폴더로 복사     ─ S3 (트랜잭션 밖)
-     * ③ 지원서·면접 시간·답변 저장                    ─ 짧은 트랜잭션
+     * 처리 순서 (S3를 기다리는 동안 DB 커넥션을 쥐고 있지 않도록, DB를 쓰는 구간만 각각 짧은 트랜잭션으로 감싼다)
+     * ① 검증 (기간, 파트, 면접 시간, 중복, 답변)      ─ 읽기 전용 트랜잭션 → 끝나면 커넥션 반납
+     * ② 파일 확인 → 임시 폴더에서 정식 폴더로 복사     ─ S3만 (커넥션 없음)
+     * ③ 지원서·면접 시간·답변 저장                    ─ 쓰기 트랜잭션 → 끝나면 커넥션 반납
+     * 한 요청이 커넥션을 한 번에 하나만, 짧게 쓴다.
      * ②는 성공했는데 ③이 실패하면 정식 폴더에 파일만 남는다 (드문 경우라 그대로 둔다).
+     *
+     * 주의: 이 메서드에서 ①·③ 밖에서 리포지토리를 직접 부르면 안 된다.
+     * NOT_SUPPORTED 범위에서 트랜잭션 없이 DB를 읽으면 Spring이 그 커넥션을 메서드가 끝날 때까지 붙잡아 두고,
+     * ③에서 커넥션을 하나 더 빌리려다 동시 제출이 많을 때 커넥션 풀이 교착된다 (부하 테스트에서 확인, #251).
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ApplicationSubmitResponse submit(Long applicantId, ApplicationRequest request) {
         LocalDateTime now = LocalDateTime.now();
 
-        // ① 검증
+        // ① 검증 (읽기 전용 트랜잭션, 끝나면 커넥션 반납)
+        SubmitContext context = readOnlyTransaction().execute(status -> validate(applicantId, request, now));
+        Applicant applicant = context.applicant();
+        Round round = context.round();
+
+        // ② 파일: 전부 확인한 뒤에 복사 (하나라도 잘못되면 아무것도 복사하지 않음). DB 커넥션 없이 S3만 사용
+        String tmpDirectory = recruitmentFileStorage.tmpDirectory(round.getId(), applicant.getId());
+        String captureKey = request.getCapInfo().trim();
+        checkUploadedFile(RecruitmentFileType.CAPTURE, captureKey, tmpDirectory);
+        context.answers().stream()
+                .filter(answer -> answer.type() == QuestionType.FILE)
+                .forEach(answer -> checkUploadedFile(RecruitmentFileType.PORTFOLIO, answer.value(), tmpDirectory));
+
+        String finalCaptureKey = moveToFinal(captureKey);
+        List<AnswerValidator.ValidatedAnswer> answers = context.answers().stream()
+                .map(answer -> answer.type() == QuestionType.FILE
+                        ? answer.withValue(moveToFinal(answer.value()))
+                        : answer)
+                .toList();
+
+        // ③ 저장 (쓰기 트랜잭션, 끝나면 커넥션 반납)
+        return transactionTemplate.execute(status -> save(applicant, round, context.roundPart(),
+                context.interviewTimes(), answers, finalCaptureKey, request, now));
+    }
+
+    /** ① 제출 검증. 저장에 필요한 엔티티를 미리 읽어 묶어 둔다 (③에서 다시 조회하지 않도록) */
+    private SubmitContext validate(Long applicantId, ApplicationRequest request, LocalDateTime now) {
         Applicant applicant = applicantRepository.findById(applicantId)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND));
 
@@ -107,27 +138,23 @@ public class ApplicationService {
         List<InterviewTime> interviewTimes = findInterviewTimes(round, request.getInterviewTimeIds());
         validateNotDuplicated(round, applicant, request.getStudentNumber());
 
-        List<AnswerValidator.ValidatedAnswer> validatedAnswers = answerValidator.validate(
+        List<AnswerValidator.ValidatedAnswer> answers = answerValidator.validate(
                 partQuestionLoader.load(roundPart), request.getAnswers());
 
-        // ② 파일: 전부 확인한 뒤에 복사 (하나라도 잘못되면 아무것도 복사하지 않음)
-        String tmpDirectory = recruitmentFileStorage.tmpDirectory(round.getId(), applicant.getId());
-        String captureKey = request.getCapInfo().trim();
-        checkUploadedFile(RecruitmentFileType.CAPTURE, captureKey, tmpDirectory);
-        validatedAnswers.stream()
-                .filter(answer -> answer.type() == QuestionType.FILE)
-                .forEach(answer -> checkUploadedFile(RecruitmentFileType.PORTFOLIO, answer.value(), tmpDirectory));
+        return new SubmitContext(applicant, round, roundPart, interviewTimes, answers);
+    }
 
-        String finalCaptureKey = moveToFinal(captureKey);
-        List<AnswerValidator.ValidatedAnswer> answers = validatedAnswers.stream()
-                .map(answer -> answer.type() == QuestionType.FILE
-                        ? answer.withValue(moveToFinal(answer.value()))
-                        : answer)
-                .toList();
+    /** 읽기 전용 트랜잭션 (제출 ① 검증용) */
+    private TransactionTemplate readOnlyTransaction() {
+        TransactionTemplate template = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        template.setReadOnly(true);
+        return template;
+    }
 
-        // ③ 저장
-        return transactionTemplate.execute(status ->
-                save(applicant, round, roundPart, interviewTimes, answers, finalCaptureKey, request, now));
+    /** 제출 ①에서 읽어 둔 값 (②·③에서 DB를 다시 읽지 않고 사용) */
+    private record SubmitContext(Applicant applicant, Round round, RoundPart roundPart,
+                                 List<InterviewTime> interviewTimes,
+                                 List<AnswerValidator.ValidatedAnswer> answers) {
     }
 
     /** 본인 임시 폴더 아래 경로: {랜덤 UUID}/{원본 파일명} (발급 API가 만든 형식) */

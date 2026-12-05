@@ -57,8 +57,11 @@ public record ApplicantDetailResponse(
         @Schema(description = "지원 파트", example = "백엔드")
         String part,
 
-        @Schema(description = "포탈 내정보수정 캡처 파일 URL")
+        @Schema(description = "포탈 내정보수정 캡처 열람 URL (10분 동안 유효, 만료되면 상세를 다시 조회)")
         String capInfo,
+
+        @Schema(description = "포탈 내정보수정 캡처 원본 파일명 (저장할 때도 이 이름으로 저장됨). 알 수 없으면 null", example = "포탈캡처.png")
+        String capInfoFileName,
 
         @Schema(description = "지원자가 고른 면접 가능 시간 (날짜별 묶음, 일시 오름차순)")
         List<InterviewTimesByDateResponse> interviewTimes,
@@ -84,8 +87,11 @@ public record ApplicantDetailResponse(
             @Schema(description = "필수 여부", example = "true")
             boolean required,
 
-            @Schema(description = "답변 (장문은 글, 링크는 URL, 파일은 업로드 URL). 객관식이거나 답하지 않았으면 null")
+            @Schema(description = "답변 (장문은 글, 링크는 URL, 파일은 10분 동안 유효한 열람 URL). 객관식이거나 답하지 않았으면 null")
             String answer,
+
+            @Schema(description = "파일 문항의 원본 파일명 (저장할 때도 이 이름으로 저장됨). 파일 문항이 아니거나 알 수 없으면 null", example = "홍길동_포트폴리오.pdf")
+            String fileName,
 
             @Schema(description = "객관식에서 고른 보기. 객관식이 아니거나 답하지 않았으면 빈 배열")
             List<SelectedOption> selectedOptions

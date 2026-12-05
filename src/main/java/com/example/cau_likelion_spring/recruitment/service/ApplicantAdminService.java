@@ -8,6 +8,7 @@ import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
+import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
@@ -65,14 +66,15 @@ public class ApplicantAdminService {
     private final CurrentRoundFinder currentRoundFinder;
     private final ApplicantDataEraser applicantDataEraser;
     private final StatsSnapshotService statsSnapshotService;
+    private final RecruitmentFileStorage recruitmentFileStorage;
 
     /**
-     * 현재 회차 지원자의 제출 내용 상세.
+     * 회차 지원자의 제출 내용 상세 (roundId가 없으면 현재 회차, 지난 회차 조회 가능).
      * 다른 회차 지원자이거나 없는 id면 404, 아직 지원서를 내지 않았으면 404 (상세 항목이 모두 제출 내용이므로).
      */
-    public ApplicantDetailResponse getApplicantDetail(Long applicantId) {
-        Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+    public ApplicantDetailResponse getApplicantDetail(Long applicantId, Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         Application application = applicationRepository.findByApplicantAndRoundPart_Round(applicant, round)
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND,
                         "아직 지원서를 제출하지 않은 지원자입니다. applicantId=" + applicantId));
@@ -92,7 +94,8 @@ public class ApplicantAdminService {
                 application.getSource(),
                 application.getRoundPart().getId(),
                 application.getRoundPart().getPart(),
-                application.getCapInfo(),
+                toViewUrl(application.getCapInfo()),
+                recruitmentFileStorage.fileNameOf(application.getCapInfo()),
                 findInterviewTimes(applicant, round),
                 findAnswers(application));
     }
@@ -106,7 +109,7 @@ public class ApplicantAdminService {
     @Transactional
     public ApplicantProfileResponse updateApplicantProfile(Long applicantId, ApplicantProfileUpdateRequest request) {
         Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         String email = request.email().strip().toLowerCase(Locale.ROOT);
 
         if (!email.equals(applicant.getEmail())) {
@@ -138,19 +141,19 @@ public class ApplicantAdminService {
     @Transactional
     public void deleteApplicant(Long applicantId) {
         Round round = currentRoundFinder.find();
-        Applicant applicant = findCurrentRoundApplicant(round, applicantId);
+        Applicant applicant = findRoundApplicant(round, applicantId);
         if (round.isResultCheckClosed(LocalDateTime.now())) {
             statsSnapshotService.createSnapshotIfAbsent(round);
         }
         applicantDataEraser.erase(List.of(applicant));
     }
 
-    /** 현재 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */
-    private Applicant findCurrentRoundApplicant(Round round, Long applicantId) {
+    /** 해당 회차의 지원자 (없는 id이거나 다른 회차 지원자면 404) */
+    private Applicant findRoundApplicant(Round round, Long applicantId) {
         return applicantRepository.findById(applicantId)
                 .filter(found -> found.getRound() != null && round.getId().equals(found.getRound().getId()))
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND,
-                        "현재 회차의 지원자가 아닙니다. applicantId=" + applicantId));
+                        "해당 회차의 지원자가 아닙니다. roundId=" + round.getId() + ", applicantId=" + applicantId));
     }
 
     /** 지원자가 고른 면접 가능 시간을 날짜별로 묶는다 (지원자 조회 API와 같은 형식) */
@@ -185,15 +188,31 @@ public class ApplicantAdminService {
                         return new ApplicantDetailResponse.AnswerDetail(
                                 partQuestion.question().getId(), partQuestion.type(),
                                 partQuestion.option().getQuestion(), partQuestion.option().getDetail(),
-                                partQuestion.isRequired(), null,
+                                partQuestion.isRequired(), null, null,
                                 toSelectedOptions(answer, partQuestion.choices()));
                     }
+                    boolean file = partQuestion.type() == QuestionType.FILE;
                     return new ApplicantDetailResponse.AnswerDetail(
                             partQuestion.question().getId(), partQuestion.type(),
                             partQuestion.script().getQuestion(), partQuestion.script().getDetail(),
-                            partQuestion.isRequired(), answer, List.of());
+                            partQuestion.isRequired(),
+                            file ? toViewUrl(answer) : answer,
+                            file ? recruitmentFileStorage.fileNameOf(answer) : null,
+                            List.of());
                 })
                 .toList();
+    }
+
+    /**
+     * 리크루팅 파일 키를 10분짜리 열람 주소로 바꾼다 (포탈 캡처, 파일 문항 답변).
+     * recruitment/ 경로는 비공개라 DB의 키를 그대로 주면 프론트가 열 수 없다.
+     * 리크루팅 파일 키가 아닌 값(예전 데이터의 공개 URL, 빈 값)은 그대로 둔다.
+     */
+    private String toViewUrl(String value) {
+        if (!recruitmentFileStorage.isRecruitmentKey(value)) {
+            return value;
+        }
+        return recruitmentFileStorage.createViewUrl(value).toString();
     }
 
     /** "21,23" → 고른 순서대로 보기 id·내용 (지금 문항에 없는 id는 건너뛴다) */
@@ -213,9 +232,9 @@ public class ApplicantAdminService {
                 .toList();
     }
 
-    /** 현재 회차의 지원자 중 조건에 맞는 지원자 (가입 순) */
-    public List<ApplicantSummaryResponse> getApplicants(ApplicantSearchCondition condition) {
-        Round round = currentRoundFinder.find();
+    /** 회차의 지원자 중 조건에 맞는 지원자 (가입 순, roundId가 없으면 현재 회차) */
+    public List<ApplicantSummaryResponse> getApplicants(ApplicantSearchCondition condition, Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
         LocalDateTime now = LocalDateTime.now();
 
         List<Applicant> applicants = applicantRepository.findAllByRoundOrderByIdAsc(round);

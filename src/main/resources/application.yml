@@ -22,3 +22,9 @@ rate-limit:
   auth-per-minute: 60
   # 인증번호 발송·모집 알림 신청 (실제 메일 발송·대량 등록 방지)
   send-per-minute: 5
+server:
+  tomcat:
+    threads:
+      # 기본 200 → 100. 운영 서버(t3.micro)는 CPU 2개라 스레드 200·100·50의 응답 속도가 같았고,
+      # 스레드가 많을수록 스택·malloc 영역으로 메모리(힙 외)만 늘어남 (부하 테스트 실측, #251)
+      max: 100

@@ -125,11 +125,14 @@ public enum ErrorCode {
     RECRUITMENT_PUBLISH_CONDITION_NOT_MET(HttpStatus.CONFLICT, "결과 공개 조건을 만족하지 않습니다."),
     RECRUITMENT_PUBLISH_STATE_CONFLICT(HttpStatus.CONFLICT, "현재 결과 공개 상태에서는 처리할 수 없습니다."),
     RECRUITMENT_RESULT_LOCKED(HttpStatus.CONFLICT, "결과 공개 예약 중에는 수정할 수 없습니다. 예약을 취소한 후 수정해주세요."),
+    RECRUITMENT_INVALID_FILE(HttpStatus.BAD_REQUEST, "업로드할 수 없는 파일입니다."),
+    RECRUITMENT_FILE_NOT_UPLOADED(HttpStatus.BAD_REQUEST, "파일이 업로드되지 않았습니다. 다시 올려주세요."),
 
     RECRUITMENT_APPLICATION_IN_PROGRESS(HttpStatus.CONFLICT, "이미 작성 중인 지원서가 있습니다."),
     RECRUITMENT_INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 유효하지 않습니다. 다시 인증해주세요."),
-    RECRUITMENT_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
+    RECRUITMENT_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "비밀번호가 올바르지 않습니다."),
     RECRUITMENT_EMAIL_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "인증번호는 잠시 후 다시 요청해주세요."),
+    RECRUITMENT_UPLOAD_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "업로드 요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
     RECRUITMENT_EMAIL_SEND_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "인증번호 이메일 발송에 실패했습니다."),
     RECRUITMENT_EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료되었습니다."),
     RECRUITMENT_EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 일치하지 않습니다."),
@@ -139,7 +142,10 @@ public enum ErrorCode {
     FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다."),
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
     FILE_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "파일 크기가 허용된 용량을 초과했습니다."),
-    IMAGE_PROCESSING_BUSY(HttpStatus.TOO_MANY_REQUESTS, "지금 이미지 처리 요청이 많아 잠시 후 다시 시도해주세요.");
+    IMAGE_PROCESSING_BUSY(HttpStatus.TOO_MANY_REQUESTS, "지금 이미지 처리 요청이 많아 잠시 후 다시 시도해주세요."),
+
+    // ===== Security (global/config) =====
+    PASSWORD_CHECK_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "지금 로그인 요청이 몰리고 있습니다. 잠시 후 다시 시도해주세요.");
 
     private final HttpStatus httpStatus;
     private final String message;

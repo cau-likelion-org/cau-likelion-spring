@@ -31,6 +31,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationServiceTest {
@@ -81,18 +82,41 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    void 가입_용도는_이미_가입한_이메일이면_인증번호를_보내지_않는다() {
+    void 가입_용도는_계정_여부를_확인하지_않고_보낸다() {
+        given(emailVerificationStore.find(EMAIL, PURPOSE)).willReturn(Optional.empty());
+
+        emailVerificationService.send(sendRequest(EMAIL));
+
+        verifyNoInteractions(applicantService, currentRoundFinder);
+        verify(emailVerificationMailSender).send(eq(EMAIL), any(), eq(CODE_TTL));
+    }
+
+    @Test
+    void 재설정_용도는_계정이_없는_이메일이면_인증번호를_보내지_않는다() {
         Round round = Round.builder().build();
         given(currentRoundFinder.find()).willReturn(round);
-        willThrow(new CustomException(ErrorCode.RECRUITMENT_APPLICATION_IN_PROGRESS))
-                .given(applicantService).validateEmailAvailable(round, EMAIL);
+        willThrow(new CustomException(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND))
+                .given(applicantService).validateAccountExists(round, EMAIL);
 
-        assertThatThrownBy(() -> emailVerificationService.send(sendRequest(EMAIL)))
+        assertThatThrownBy(() -> emailVerificationService.send(
+                sendRequest(EMAIL, EmailVerificationPurpose.PASSWORD_RESET)))
                 .isInstanceOf(CustomException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICATION_IN_PROGRESS);
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_APPLICANT_NOT_FOUND);
 
         verify(emailVerificationStore, never()).save(any());
         verify(emailVerificationMailSender, never()).send(any(), any(), any());
+    }
+
+    @Test
+    void 재설정_용도는_계정이_있으면_인증번호를_보낸다() {
+        Round round = Round.builder().build();
+        given(currentRoundFinder.find()).willReturn(round);
+        given(emailVerificationStore.find(EMAIL, EmailVerificationPurpose.PASSWORD_RESET)).willReturn(Optional.empty());
+
+        emailVerificationService.send(sendRequest(EMAIL, EmailVerificationPurpose.PASSWORD_RESET));
+
+        verify(applicantService).validateAccountExists(round, EMAIL);
+        verify(emailVerificationMailSender).send(eq(EMAIL), any(), eq(CODE_TTL));
     }
 
     @Test
@@ -195,9 +219,13 @@ class EmailVerificationServiceTest {
     }
 
     private EmailVerificationSendRequest sendRequest(String email) {
+        return sendRequest(email, PURPOSE);
+    }
+
+    private EmailVerificationSendRequest sendRequest(String email, EmailVerificationPurpose purpose) {
         EmailVerificationSendRequest request = new EmailVerificationSendRequest();
         ReflectionTestUtils.setField(request, "email", email);
-        ReflectionTestUtils.setField(request, "purpose", PURPOSE);
+        ReflectionTestUtils.setField(request, "purpose", purpose);
         return request;
     }
 

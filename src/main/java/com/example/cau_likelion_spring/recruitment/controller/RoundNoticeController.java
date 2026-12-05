@@ -46,6 +46,16 @@ public class RoundNoticeController {
         return ResponseEntity.ok(roundNoticeService.getCurrentNotice());
     }
 
+    @Operation(summary = "최근 모집공고 조회 (지원하기 페이지용)",
+            description = "공고가 등록된 가장 최근 회차의 모집공고 일정과 FAQ(노출 순서대로)를 반환합니다. "
+                    + "새 기수 회차가 만들어졌지만 공고가 아직 등록되지 않았으면 이전 기수 공고를 current=false로 반환합니다 "
+                    + "(이때 모집 상태는 '모집 전'으로 처리). "
+                    + "로그인 없이 조회할 수 있습니다. 공고가 한 번도 등록되지 않았으면 404입니다.")
+    @GetMapping("/latest-notice")
+    public ResponseEntity<RoundNoticeResponse> getLatestNotice() {
+        return ResponseEntity.ok(roundNoticeService.getLatestNotice());
+    }
+
     @Operation(summary = "모집공고 수정",
             description = "일정과 FAQ 목록을 한 번에 덮어씁니다 (부분 수정 아님). FAQ는 보낸 목록으로 통째로 교체되며 id가 새로 발급됩니다. "
                     + "검증은 등록과 같고, 실패하면 아무것도 저장되지 않습니다. ADMIN/PRESIDENT 권한이 필요합니다.")

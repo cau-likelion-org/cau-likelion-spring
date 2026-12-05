@@ -56,13 +56,27 @@ public class RoundNoticeService {
         updateVisibility(round, request);
 
         List<FAQ> faqs = saveFaqs(round, request.faqs());
-        return RoundNoticeResponse.of(round, faqs);
+        return RoundNoticeResponse.of(round, faqs, true);
     }
 
-    /** 현재 회차의 모집공고 */
+    /** 현재 회차의 모집공고 (백오피스 공고 등록·편집용, 새 기수 공고 등록 전이면 일정이 비어 있음) */
     public RoundNoticeResponse getCurrentNotice() {
         Round round = currentRoundFinder.find();
-        return RoundNoticeResponse.of(round, roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round));
+        return RoundNoticeResponse.of(round, roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round), true);
+    }
+
+    /**
+     * 공고가 등록된 가장 최근 회차의 모집공고 (지원하기 페이지용).
+     * 새 기수 회차는 일정 없이 만들어지므로, 그 공고가 등록되기 전까지는 이전 기수 공고를 current=false로 내려준다
+     * (빈 일정 대신 이전 기수 정보를 보여주기 위함, 모집 상태는 '모집 전'으로 처리).
+     * 공고가 한 번도 등록되지 않았으면 404.
+     */
+    public RoundNoticeResponse getLatestNotice() {
+        Round round = roundRepository.findTopByStartDateIsNotNullOrderByIdDesc()
+                .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND,
+                        "등록된 모집공고가 없습니다."));
+        return RoundNoticeResponse.of(round, roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round),
+                isCurrentRound(round));
     }
 
     @Transactional
@@ -83,7 +97,12 @@ public class RoundNoticeService {
         roundFaqRepository.deleteAllByRound(round);
         List<FAQ> faqs = saveFaqs(round, request.faqs());
 
-        return RoundNoticeResponse.of(round, faqs);
+        return RoundNoticeResponse.of(round, faqs, isCurrentRound(round));
+    }
+
+    /** 현재 회차(가장 최근에 만든 회차)인지 */
+    private boolean isCurrentRound(Round round) {
+        return round.getId().equals(currentRoundFinder.find().getId());
     }
 
     /** 요청 순서대로 노출 순서(1부터)를 매겨 저장한다 */

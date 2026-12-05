@@ -56,6 +56,7 @@ public class ApplicationService {
     private final AnswerValidator answerValidator;
     private final RecruitmentFileStorage recruitmentFileStorage;
     private final TransactionTemplate transactionTemplate;
+    private final UploadRateLimiter uploadRateLimiter;
 
     /**
      * 지원서 1단계 선택지(학년, 학적, 지원 경로, 현재 회차의 지원 파트)를 조회한다.
@@ -210,8 +211,10 @@ public class ApplicationService {
      * - 지금 제출할 수 있는 지원자만 발급 (제출 API와 같은 기간 기준: 접수 중이거나, 마감 후라도 폼 진입이 마감 전)
      * - 이미 제출한 지원자는 발급하지 않음 (제출 후 수정 불가)
      * - 확장자·형식·크기를 종류별 규칙으로 검사. 크기는 출입증으로 강제할 수 없어 제출 때 S3에서 다시 확인한다
+     * - 지원자별 발급 횟수 제한 (한 번에 20회, 30초마다 1회 회복, UploadRateLimiter). DB 조회 전에 먼저 확인한다
      */
     public UploadUrlResponse createUploadUrl(Long applicantId, UploadUrlRequest request) {
+        uploadRateLimiter.consume(applicantId);
         LocalDateTime now = LocalDateTime.now();
 
         Applicant applicant = applicantRepository.findById(applicantId)

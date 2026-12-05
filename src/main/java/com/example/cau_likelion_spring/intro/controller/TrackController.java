@@ -45,7 +45,7 @@ public class TrackController {
         return ResponseEntity.ok(trackService.updateTrack(id, request));
     }
 
-    @Operation(summary = "트랙 소개 삭제", description = "ADMIN 권한이 필요합니다.")
+    @Operation(summary = "트랙 소개 삭제", description = "해당 트랙의 커리큘럼도 함께 삭제합니다. ADMIN 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTrack(@Parameter(description = "트랙 id") @PathVariable Long id) {

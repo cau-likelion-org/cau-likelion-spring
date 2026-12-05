@@ -1,5 +1,6 @@
 package com.example.cau_likelion_spring.global.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
@@ -69,6 +71,18 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(ErrorCode.FILE_SIZE_EXCEEDED.getHttpStatus())
                 .body(ErrorResponse.of(ErrorCode.FILE_SIZE_EXCEEDED));
+    }
+
+    /**
+     * 컨트롤러가 없는 경로 요청 (로그인 없이 열어 둔 경로 아래의 없는 URL, 취약점 스캐너 요청 등).
+     * 처리하지 않으면 아래 Exception 핸들러로 넘어가 500과 스택 트레이스가 남으므로, 404와 한 줄 로그로 끝낸다.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException e, HttpServletRequest request) {
+        log.warn("No resource found: {} {}", request.getMethod(), request.getRequestURI());
+
+        return ResponseEntity.status(ErrorCode.RESOURCE_NOT_FOUND.getHttpStatus())
+                .body(ErrorResponse.of(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
     /** 위에서 잡지 못한 모든 예외 - 마지막 안전망. 스택트레이스는 로그로만 남기고 응답엔 노출 안 함 */

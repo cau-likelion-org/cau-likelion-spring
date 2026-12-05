@@ -14,7 +14,7 @@ export const options = {
     },
 };
 
-// /api/health는 SecurityConfig에 permitAll로만 등록돼 있고 실제 컨트롤러가 없어서 500이 난다 → 대상에서 제외
+// /api/health는 SecurityConfig에 permitAll로만 등록돼 있고 실제 컨트롤러가 없어서 404가 난다 → 대상에서 제외
 const TARGETS = [
     '/api/admin/faqs',
     '/api/projects',

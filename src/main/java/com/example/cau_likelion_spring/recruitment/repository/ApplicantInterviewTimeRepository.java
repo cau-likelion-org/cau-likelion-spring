@@ -21,6 +21,10 @@ public interface ApplicantInterviewTimeRepository extends JpaRepository<Applican
     /** 해당 회차의 면접 가능 시간을 고른 지원자가 있는지 */
     boolean existsByInterviewTime_Round(Round round);
 
+    /** 회차 지원자 전체가 고른 면접 가능 시간 (CSV 다운로드용, 시간 칸을 함께 불러와 N+1 방지) */
+    @EntityGraph(attributePaths = "interviewTime")
+    List<ApplicantInterviewTime> findAllByInterviewTime_Round(Round round);
+
     /** 지원자들이 고른 면접 가능 시간 전체 삭제 (지원자 삭제·파기 시) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from ApplicantInterviewTime t where t.applicant in :applicants")

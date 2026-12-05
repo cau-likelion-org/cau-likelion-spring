@@ -35,7 +35,7 @@ class ApplicantAdminServiceTest {
     /** 접수 마감 전인 회차 (미제출 = 작성 중) */
     private static final LocalDateTime DEADLINE = LocalDateTime.now().plusDays(1).withNano(0);
 
-    private static final ApplicantSearchCondition NO_FILTER = new ApplicantSearchCondition(null, null, null, null, null);
+    private static final ApplicantSearchCondition NO_FILTER = new ApplicantSearchCondition(null, null, null, null);
 
     @Mock
     private ApplicantRepository applicantRepository;
@@ -135,19 +135,19 @@ class ApplicantAdminServiceTest {
     void 필터_안의_값은_OR_필터끼리는_AND로_거른다() {
         givenThreeApplicants();
 
-        // 제출 상태(정상 OR 지각) AND 서류 결과 미입력 → 지각 제출자만
+        // 제출 상태(정상 OR 지각) AND 결과(서류 합격 OR 최종 합격) → 서류 합격한 정시 제출자만
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 List.of(ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.LATE_SUBMITTED),
-                null, List.of(ApplicantResultFilter.NOT_ENTERED), null, null);
+                null, List.of(ApplicantResultFilter.DOCUMENT_PASS, ApplicantResultFilter.FINAL_PASS), null);
 
-        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
     }
 
     @Test
     void 파트_id로_거르면_미제출_지원자는_빠진다() {
         givenThreeApplicants();
 
-        ApplicantSearchCondition condition = new ApplicantSearchCondition(null, List.of(5L), null, null, null);
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(null, List.of(5L), null, null);
 
         assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
     }
@@ -162,17 +162,17 @@ class ApplicantAdminServiceTest {
     }
 
     @Test
-    void 면접_결과_필터는_결과_값으로_거른다() {
-        givenThreeApplicants();
+    void 면접_보류는_최종_합격_탈락_어디에도_걸리지_않는다() {
+        givenThreeApplicants(); // 정시: 서류 합격, 면접 보류
 
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
-                null, null, null, List.of(ApplicantResultFilter.HOLD, ApplicantResultFilter.FAIL), null);
+                null, null, List.of(ApplicantResultFilter.FINAL_PASS, ApplicantResultFilter.FINAL_FAIL), null);
 
-        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
+        assertThat(service.getApplicants(condition, null)).isEmpty();
     }
 
     private ApplicantSearchCondition keyword(String keyword) {
-        return new ApplicantSearchCondition(null, null, null, null, keyword);
+        return new ApplicantSearchCondition(null, null, null, keyword);
     }
 
     /** 작성중(미제출), 정시(파트 5, 서류 PASS·면접 HOLD), 지각(파트 5, 결과 없음) */

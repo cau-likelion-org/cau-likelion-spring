@@ -19,6 +19,9 @@ public interface InterviewAnswerRepository extends JpaRepository<InterviewAnswer
     /** 지원서의 2단계 답변 전체 */
     List<InterviewAnswer> findAllByApplication(Application application);
 
+    /** 여러 지원서의 2단계 답변 (CSV 다운로드용, 지원서마다 따로 조회하지 않게) */
+    List<InterviewAnswer> findAllByApplicationIn(Collection<Application> applications);
+
     /** 지원서들의 파일 문항 답변 (업로드 파일 URL, 지원자 삭제·파기 때 S3 파일을 지우기 위해) */
     @Query("select ia.answer from InterviewAnswer ia "
             + "where ia.application in :applications and ia.interviewQuestion.type = :type")

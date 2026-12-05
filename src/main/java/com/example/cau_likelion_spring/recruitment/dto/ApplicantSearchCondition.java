@@ -14,16 +14,14 @@ import java.util.function.Predicate;
 public record ApplicantSearchCondition(
         List<ApplicantSubmitStatus> submitStatuses,
         List<Long> roundPartIds,
-        List<ApplicantResultFilter> documentResults,
-        List<ApplicantResultFilter> finalResults,
+        List<ApplicantResultFilter> results,
         String keyword
 ) {
 
     public boolean matches(ApplicantSummaryResponse applicant) {
         return anyOf(submitStatuses, status -> status == applicant.submitStatus())
                 && anyOf(roundPartIds, roundPartId -> roundPartId.equals(applicant.roundPartId()))
-                && anyOf(documentResults, filter -> filter.matches(applicant.documentResult()))
-                && anyOf(finalResults, filter -> filter.matches(applicant.finalResult()))
+                && anyOf(results, filter -> filter.matches(applicant.documentResult(), applicant.finalResult()))
                 && matchesKeyword(applicant);
     }
 

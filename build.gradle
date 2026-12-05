@@ -65,6 +65,10 @@ dependencies {
 
 	// WebP 읽기/쓰기 지원 (JDK 표준 ImageIO는 WebP를 기본 지원하지 않음, 순수 자바 구현이라 네이티브 설치 불필요)
 	implementation 'org.sejda.imageio:webp-imageio:0.1.6'
+
+	// IP별 요청 횟수 제한 (토큰 버킷 계산은 Bucket4j, IP별 버킷 보관은 크기 제한이 있는 메모리 캐시)
+	implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
+	implementation 'com.github.ben-manes.caffeine:caffeine'
 }
 
 tasks.named('test') {

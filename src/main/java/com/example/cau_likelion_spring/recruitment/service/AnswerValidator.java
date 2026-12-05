@@ -2,13 +2,11 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
-import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewQuestion;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.dto.AnswerRequest;
 import com.example.cau_likelion_spring.recruitment.service.PartQuestionLoader.PartQuestion;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -25,15 +23,13 @@ import java.util.stream.Collectors;
  * 2단계 답변을 파트 문항 기준으로 검증하고, 저장할 값으로 바꾼다 (7.4.2).
  * - 다른 파트 문항이거나 같은 문항에 두 번 답하면 실패
  * - 필수 문항이 비어 있으면 실패, 선택 문항이 비어 있으면 저장하지 않음
- * - 장문: 공백 포함 글자 수 제한 / 링크: http(s) URL / 파일: 우리 버킷 URL
+ * - 장문: 공백 포함 글자 수 제한 / 링크: http(s) URL
+ * - 파일: 업로드 주소 발급 API가 돌려준 키. 키가 본인 것인지·S3에 실제로 있는지는 제출 때 ApplicationService가 확인한다
  * - 객관식 단일: 보기 정확히 1개 / 복수: 1개 이상, 중복 없음 / 모두 그 문항의 보기
  * 객관식은 보기 id를 "10,11"처럼 저장한다.
  */
 @Component
-@RequiredArgsConstructor
 public class AnswerValidator {
-
-    private final S3Uploader s3Uploader;
 
     public List<ValidatedAnswer> validate(List<PartQuestion> partQuestions, List<AnswerRequest> answers) {
         Map<Long, AnswerRequest> answerByQuestionId = indexAnswers(partQuestions, answers);
@@ -51,7 +47,7 @@ public class AnswerValidator {
                 }
                 continue;
             }
-            validated.add(new ValidatedAnswer(partQuestion.question(), value));
+            validated.add(new ValidatedAnswer(partQuestion.question(), partQuestion.type(), value));
         }
         return validated;
     }
@@ -96,15 +92,12 @@ public class AnswerValidator {
         if (type == QuestionType.LINK && !isHttpUrl(value)) {
             throw invalid(partQuestion, "올바른 URL을 입력해주세요.");
         }
-        if (type == QuestionType.FILE && !s3Uploader.isBucketUrl(value)) {
-            throw invalid(partQuestion, "업로드된 파일 주소가 아닙니다.");
-        }
         Integer limit = partQuestion.script().getLimit();
         if (type == QuestionType.LONG_TEXT && limit != null
                 && value.codePointCount(0, value.length()) > limit) {
             throw invalid(partQuestion, "글자 수 제한(" + limit + "자)을 초과했습니다.");
         }
-        return value;
+        return type == QuestionType.FILE ? value.trim() : value;
     }
 
     /** 객관식 답변. 선택이 없으면 null, 있으면 보기 id를 쉼표로 이어 반환 */
@@ -153,7 +146,14 @@ public class AnswerValidator {
                 reason + " questionId=" + partQuestion.question().getId());
     }
 
-    /** 검증을 통과한 답변 (저장할 값) */
-    public record ValidatedAnswer(InterviewQuestion question, String value) {
+    /**
+     * 검증을 통과한 답변 (저장할 값).
+     * 파일 문항(type=FILE)의 value는 임시 키이고, 제출 때 정식 키로 바뀐다 (withValue).
+     */
+    public record ValidatedAnswer(InterviewQuestion question, QuestionType type, String value) {
+
+        public ValidatedAnswer withValue(String newValue) {
+            return new ValidatedAnswer(question, type, newValue);
+        }
     }
 }

@@ -129,6 +129,110 @@ k6 run -e VU_LEVELS=300,500,800,1000 loadtest/mixed.js
 
 - `/api/health`는 `SecurityConfig`에 permitAll로만 등록돼 있고 컨트롤러가 없음. 없는 경로 요청이 404가 아닌 500으로 응답되고, 매번 스택 트레이스가 로그에 남음
 
+### 개선 후 ① 프로젝트 목록 N+1 해결 (2026-12-03, `develop` 7d71da4)
+
+#197(`findAllByProjectIn`으로 N+1 제거, 목록 조회 쿼리 307 → 10) 반영 후 같은 조건으로 다시 측정했다.
+이번 변경의 영향을 받는 프로젝트 목록·혼합과, 측정 환경이 개선 전과 같은지 보는 기준선(FAQ)만 측정했다.
+측정 중에는 같은 PC의 다른 컨테이너를 멈춰 개선 전과 조건을 맞췄다.
+
+**부하 테스트 (200명 단계)**
+
+| API | p95 (ms) 전 → 후 | 초당 처리 전 → 후 | 최대 CPU 전 → 후 | 최대 메모리 전 → 후 | 판정 |
+|---|---|---|---|---|---|
+| `GET /api/projects` | 1,488 → **141** | 106.9 → **194** | 216% → 157% | 664 → 673MB | ✅ (전: ❌) |
+| 혼합 | 114 → **44** | 192.0 → 199 | 205% → **72%** | 655 → 666MB | ✅ |
+| `GET /api/admin/faqs` (기준선) | 29 → 29 | 200.0 → 199 | 44% → 45% | 580 → 603MB | ✅ |
+
+**스트레스 테스트 p95 응답 시간 (ms), 전 → 후**
+
+| API | 300명 | 500명 | 800명 | 1000명 |
+|---|---|---|---|---|
+| `GET /api/projects` | 4,731 → **374** | 6,690 → **1,520** | 9,610 → **2,907** | 11,284 → **4,234** |
+| 혼합 | 486 → **50** | 1,497 → **37** | 3,513 → **686** | 4,911 → **1,091** |
+| `GET /api/admin/faqs` (기준선) | 63 → 38 | 68 → 52 | 186 → 62 | 87 → 56 |
+
+**스트레스 테스트 초당 처리량, 전 → 후**
+
+| API | 300명 | 500명 | 800명 | 1000명 |
+|---|---|---|---|---|
+| `GET /api/projects` | 97 → **285** | 102 → **292** | 109 → **301** | 113 → **296** |
+| 혼합 | 277 → 297 | 307 → **494** | 286 → **641** | 287 → **708** |
+| `GET /api/admin/faqs` (기준선) | 285 → 298 | 488 → 493 | 755 → 776 | 960 → 970 |
+
+**스트레스 테스트 최대 CPU / 메모리, 전 → 후**
+
+| API | 최대 CPU | 최대 메모리 |
+|---|---|---|
+| `GET /api/projects` | 216% → 217% | 698.7 → 699.8MB |
+| 혼합 | 249% → 209% | 698.8 → 699.8MB |
+| `GET /api/admin/faqs` | 158% → 115% | 670.8 → 698.7MB |
+
+- 기준선(FAQ)이 개선 전과 거의 같아서, 두 측정의 환경은 비교할 수 있는 수준
+- 모든 테스트에서 실패한 요청 0건, 컨테이너 재시작 0회, OOM 0회
+- `GET /api/projects`의 한계가 초당 약 100~110건 → **약 290~300건으로 약 3배**. 200명까지는 기준(p95 < 1초) 통과, 500명부터는 다시 CPU 2개를 다 쓰면서 처리량이 멈추고 응답 시간만 늘어남
+- 혼합에서 서버 전체 한계가 초당 약 290건 → **약 700건으로 약 2.4배**. 500명까지는 p95 37ms로 여유. 800명부터는 프로젝트 목록이 CPU를 차지하면서 FAQ·블로그도 p95 약 800ms로 함께 느려짐
+- 남은 병목: 프로젝트 목록 응답이 여전히 큼(스트레스 테스트 한 번에 받은 데이터 18.7GB). 페이지네이션은 이번 계획에서 제외했으므로 rate limit으로 요청 수를 제한하는 것이 다음 단계
+- 메모리는 여전히 제한(700MB)에 거의 닿음(최대 699.8MB). JVM 메모리 점검이 필요
+(N+1 해결, rate limit 적용 후 같은 시나리오로 측정해서 채운다)
+
+---
+
+# 리크루팅 시나리오
+
+모집 기간에 요청이 몰리는 순간 3개를 재현한다. 위 공개 API 테스트와 같은 서버 환경(`docker-compose.loadtest.yml`), 같은 판정 기준(p95 < 1초, 실패율 < 1%)을 쓴다.
+
+## 파일 구성
+
+| 파일 | 역할 |
+|---|---|
+| `seed-recruitment.sql` | 기수 906 회차 (접수 중 + 서류 결과 공개됨), 파트 2개, 문항, 지원자 300명 (`lt-r{번호}@test.com` / `test1234`) |
+| `cleanup-recruitment.sql` | 위 데이터와 테스트 중 생긴 지원서만 삭제 |
+| `lib/recruitment.js` | 로그인, 회차 정보 조회, 업로드 주소 발급 + S3 업로드, 제출 |
+| `files/` | 업로드용 작은 파일 (PNG 68B, PDF 193B) |
+| `recruitment-apply-page.js` | ① 지원하기 페이지 조회: 공고 → 폼 선택지 → 면접 시간 → 문항 (10 → 50 → 100 → 200명) |
+| `recruitment-submit.js` | ② 마감 직전 제출: 201~300번 100명이 동시에 로그인 → 파일 2개 업로드 → 제출 |
+| `recruitment-result-open.js` | ③ 결과 공개 순간: 1~300번이 10초 안에 몰려서 로그인 → 서류 결과 조회 |
+| `monitor.sh` | 테스트 중 서버 컨테이너 CPU·메모리를 1초마다 CSV로 기록 |
+
+## 실행 순서
+
+```bash
+# 1. 운영과 같은 제한으로 서버 실행 (GC 로그 포함)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d --build
+
+# 2. 테스트 데이터 넣기 (한글이 깨지지 않게 utf8mb4)
+set -a; source .env; set +a
+docker exec -i chunghaha-db mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < loadtest/seed-recruitment.sql
+
+# 3. 시나리오마다: 다른 터미널에서 모니터링을 켜고 k6 실행
+./loadtest/monitor.sh recruitment-apply-page        # 터미널 A
+k6 run loadtest/recruitment-apply-page.js           # 터미널 B
+#    k6가 끝나면 터미널 A에서 Ctrl+C
+
+./loadtest/monitor.sh recruitment-result-open
+k6 run loadtest/recruitment-result-open.js
+
+./loadtest/monitor.sh recruitment-submit
+k6 run loadtest/recruitment-submit.js               # 다시 돌리려면 cleanup → seed 후
+
+# 4. GC 로그 꺼내기 (서버 재시작 전까지 누적되므로 시나리오마다 서버를 다시 띄우면 구분이 쉽다)
+docker cp chunghaha-backend:/tmp/gc.log loadtest/results/gc-recruitment.log
+
+# 5. 정리
+docker exec -i chunghaha-db mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < loadtest/cleanup-recruitment.sql
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml down
+```
+
+- 결과 공개 시나리오는 제출 시나리오보다 **먼저** 돌린다 (제출 후엔 201~300번이 "평가 중"으로 바뀜)
+- 제출 시나리오는 실제 S3 버킷에 작은 파일을 올린다. `recruitment/tmp/`는 하루 뒤 자동 삭제되고, 정식 폴더(`recruitment/{회차 id}/`)는 콘솔에서 지운다
+- 로컬(맥)에서는 운영처럼 스왑이 생기지 않으므로, 스왑 영향은 운영과 같은 EC2에서 확인해야 한다
+
+## 결과 기록
+
+### 개선 전
+
+(측정 후 채운다)
+
 ### 개선 후
 
-(N+1 해결, rate limit 적용 후 같은 시나리오로 측정해서 채운다)
+(JVM·Tomcat 설정 조정 후 같은 시나리오로 측정해서 채운다)

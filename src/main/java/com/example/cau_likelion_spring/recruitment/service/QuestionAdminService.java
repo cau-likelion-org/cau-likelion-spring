@@ -9,6 +9,7 @@ import com.example.cau_likelion_spring.recruitment.domain.Options;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
+import com.example.cau_likelion_spring.recruitment.dto.QuestionBulkSaveRequest;
 import com.example.cau_likelion_spring.recruitment.dto.QuestionOrderRequest;
 import com.example.cau_likelion_spring.recruitment.dto.QuestionResponse;
 import com.example.cau_likelion_spring.recruitment.dto.QuestionSaveRequest;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +33,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 백오피스 2단계 문항 작성 (현재 회차의 파트별) - 등록·수정·삭제·순서 변경.
+ * 백오피스 2단계 문항 작성 (현재 회차의 파트별) - 일괄 저장, 등록·수정·삭제·순서 변경.
  *
  * 저장 구조: InterviewQuestion(유형·필수 응답·순서) +
  *   장문·링크·파일 → InterviewScript(질문·설명·글자 수 제한(장문만))
@@ -74,6 +76,47 @@ public class QuestionAdminService {
                 .build());
 
         return saveContent(question, request);
+    }
+
+    /**
+     * 파트 문항 일괄 저장 - 파트의 기존 문항을 모두 지우고 요청 목록으로 교체한다 (배열 순서 = 노출 순서 1, 2, 3...).
+     * 한 트랜잭션이라 중간에 실패하면 전부 롤백되고, 최종 상태를 통째로 덮어쓰므로 같은 요청을 다시 보내도 중복 등록되지 않는다.
+     * 문항 id는 새로 발급된다 (접수 시작 전·지원서 없는 파트만 수정 가능해 이 id를 가리키는 답변이 없음).
+     */
+    @Transactional
+    public List<QuestionResponse> saveQuestions(Long roundPartId, QuestionBulkSaveRequest request) {
+        Round round = currentRoundFinder.find();
+        RoundPart roundPart = currentRoundFinder.findRoundPart(round, roundPartId);
+        validateEditable(round, roundPart);
+
+        List<QuestionSaveRequest> items = request.questions();
+        for (int i = 0; i < items.size(); i++) {
+            try {
+                validateRequest(items.get(i));
+            } catch (CustomException e) {
+                throw invalid((i + 1) + "번째 문항: " + e.getMessage());
+            }
+        }
+
+        // 기존 문항 삭제 (내용·선택지 → 문항 순서, FK 참조 순서)
+        List<InterviewQuestion> existing = interviewQuestionRepository.findAllByRoundPartOrderByIdAsc(roundPart);
+        existing.forEach(this::deleteContent);
+        interviewQuestionRepository.deleteAll(existing);
+        interviewQuestionRepository.flush();
+
+        List<QuestionResponse> responses = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            QuestionSaveRequest item = items.get(i);
+            InterviewQuestion question = interviewQuestionRepository.save(InterviewQuestion.builder()
+                    .round(round)
+                    .roundPart(roundPart)
+                    .type(item.type())
+                    .required(item.required())
+                    .sequence(i + 1)
+                    .build());
+            responses.add(saveContent(question, item));
+        }
+        return responses;
     }
 
     /** 문항 수정 - 순서는 그대로 두고 유형·필수 여부·내용·선택지를 통째로 덮어쓴다 */

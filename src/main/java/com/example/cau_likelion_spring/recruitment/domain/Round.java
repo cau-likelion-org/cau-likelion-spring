@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -56,7 +57,16 @@ public class Round extends BaseTimeEntity {
     /** 서류 결과 공개 예약 시각 (비어 있으면 예약 전 = 입력 중, 이 시각이 지나면 공개) */
     private LocalDateTime documentResultPublishAt;
 
-    /** 최종 결과 공개 예약 시각 (비어 있으면 예약 전 = 입력 중, 이 시각이 지나면 공개) */
+    /**
+     * 모집공고에 안내하는 최종 결과 발표 예정일 (모집공고 일정 API에서 입력).
+     * 실제로 지원자에게 최종 결과가 공개되는 시각은 finalResultDate(공개 예약 시각)이다.
+     */
+    private LocalDateTime finalResultAnnounceDate;
+
+    /**
+     * 최종 결과 공개 예약 시각 (비어 있으면 예약 전 = 입력 중, 이 시각이 지나면 공개).
+     * 공고 안내용 발표 예정일은 finalResultAnnounceDate다 (이 값을 채우면 결과 입력이 잠기므로 공고에서 받지 않는다).
+     */
     private LocalDateTime finalResultDate;
 
     /** 결과 확인 종료일 (최종 결과 예약 시 함께 설정) */
@@ -64,6 +74,21 @@ public class Round extends BaseTimeEntity {
 
     /** ot **/
     private LocalDateTime otDate;
+
+    /**
+     * 모집공고 일정 항목별 노출 여부 (모집공고 일정 API에서 입력).
+     * 꺼진 항목은 날짜가 비어 있을 수 있고, 지원자 화면에서는 켜진 항목만 보여준다.
+     * 서류접수 시작·마감은 항상 노출하므로 토글이 없다. 공고 등록 전(회차만 만든 상태)에는 모두 false다.
+     * DB 기본값을 0으로 둬서 SQL로 회차를 직접 넣을 때도 값 없이 들어가게 한다.
+     */
+    @ColumnDefault("0")
+    private boolean documentResultVisible;
+    @ColumnDefault("0")
+    private boolean interviewVisible;
+    @ColumnDefault("0")
+    private boolean finalResultVisible;
+    @ColumnDefault("0")
+    private boolean otVisible;
 
     /**
      * 면접 가능 시간 설정 (관리자가 백오피스에서 입력, 비어 있으면 미설정).
@@ -118,16 +143,17 @@ public class Round extends BaseTimeEntity {
         return startDate != null;
     }
 
-    /** 모집공고 일정 저장·수정 (서류접수 시작·마감, 서류 결과발표, 면접 시작·종료, OT) */
+    /** 모집공고 일정 저장·수정 (서류접수 시작·마감, 서류 결과발표, 면접 시작·종료, 최종 결과발표, OT) */
     public void updateNoticeSchedule(LocalDateTime startDate, LocalDateTime deadLine,
                                      LocalDateTime documentResultDate,
                                      LocalDateTime interviewStartDate, LocalDateTime interviewDeadLine,
-                                     LocalDateTime otDate) {
+                                     LocalDateTime finalResultAnnounceDate, LocalDateTime otDate) {
         this.startDate = startDate;
         this.deadLine = deadLine;
         this.documentResultDate = documentResultDate;
         this.interviewStartDate = interviewStartDate;
         this.interviewDeadLine = interviewDeadLine;
+        this.finalResultAnnounceDate = finalResultAnnounceDate;
         this.otDate = otDate;
     }
 
@@ -139,6 +165,15 @@ public class Round extends BaseTimeEntity {
         this.ableStartTime = ableStartTime;
         this.ableEndTime = ableEndTime;
         this.timeUnit = timeUnit;
+    }
+
+    /** 모집공고 일정 항목별 노출 여부 저장·수정 (서류 결과발표, 면접, 최종 결과발표, OT) */
+    public void updateNoticeVisibility(boolean documentResultVisible, boolean interviewVisible,
+                                       boolean finalResultVisible, boolean otVisible) {
+        this.documentResultVisible = documentResultVisible;
+        this.interviewVisible = interviewVisible;
+        this.finalResultVisible = finalResultVisible;
+        this.otVisible = otVisible;
     }
 
     public ResultPublishStatus getDocumentPublishStatus(LocalDateTime now) {

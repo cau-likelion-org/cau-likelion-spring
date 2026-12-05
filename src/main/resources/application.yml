@@ -9,3 +9,22 @@ spring:
       # 실제 저장 용량은 S3Uploader의 리사이징을 거쳐 훨씬 작아짐 - 이 값은 "원본 업로드 허용치"일 뿐
       max-file-size: 22MB
       max-request-size: 22MB
+
+# IP별 요청 횟수 제한 (RateLimitFilter). 한도는 1분당 요청 수
+# 근거: 운영 nginx 로그(2026-11-21~12-04)에서 사람으로 보이는 IP의 1분 최대 요청은 약 100회, 취약점 스캐너는 약 650회
+rate-limit:
+  # 부하 테스트처럼 IP 하나로 많은 사용자를 흉내 낼 때는 RATE_LIMIT_ENABLED=false로 끈다
+  enabled: ${RATE_LIMIT_ENABLED:true}
+  # 모든 요청 (없는 경로 포함)
+  global-per-minute: 200
+  # 로그인·토큰·지원자 계정·인증번호 확인 (무작위 대입 방지)
+  # 학교 와이파이·모바일망은 여러 명이 IP 하나를 같이 써서, 결과 공개 순간 같은 IP의 지원자들이 몰려도 통과하도록 넉넉히 둔다
+  auth-per-minute: 60
+  # 인증번호 발송·모집 알림 신청 (실제 메일 발송·대량 등록 방지)
+  send-per-minute: 5
+server:
+  tomcat:
+    threads:
+      # 기본 200 → 100. 운영 서버(t3.micro)는 CPU 2개라 스레드 200·100·50의 응답 속도가 같았고,
+      # 스레드가 많을수록 스택·malloc 영역으로 메모리(힙 외)만 늘어남 (부하 테스트 실측, #251)
+      max: 100

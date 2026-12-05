@@ -54,9 +54,9 @@ public class EmailVerificationService {
         EmailVerificationPurpose purpose = request.getPurpose();
         LocalDateTime now = LocalDateTime.now();
 
-        // 이미 가입한 이메일은 인증번호를 보내기 전에 알려준다 (계정 생성 단계에서도 다시 확인)
-        if (purpose == EmailVerificationPurpose.SIGNUP) {
-            applicantService.validateEmailAvailable(currentRoundFinder.find(), email);
+        // 비밀번호 재설정은 계정이 없는 이메일이면 인증번호를 보내기 전에 알려준다 (재설정 단계에서도 다시 확인)
+        if (purpose == EmailVerificationPurpose.PASSWORD_RESET) {
+            applicantService.validateAccountExists(currentRoundFinder.find(), email);
         }
 
         Optional<EmailVerification> existing = emailVerificationStore.find(email, purpose);

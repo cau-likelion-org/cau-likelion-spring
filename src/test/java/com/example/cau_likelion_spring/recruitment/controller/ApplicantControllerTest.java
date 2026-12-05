@@ -135,6 +135,26 @@ class ApplicantControllerTest {
         verify(applicantService).resetPassword(any());
     }
 
+    @Test
+    void 토큰_없이_지원_상태를_조회할_수_있다() throws Exception {
+        mockMvc.perform(post("/api/recruitment/applicants/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"verificationToken\":\"token\"}"))
+                .andExpect(status().isOk());
+
+        verify(applicantService).getStatus(any());
+    }
+
+    @Test
+    void 지원_상태_조회에_인증_완료_토큰이_없으면_400() throws Exception {
+        mockMvc.perform(post("/api/recruitment/applicants/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(applicantService);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"verificationToken\":\"token\",\"newPassword\":\"short1!\"}",

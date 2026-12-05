@@ -85,7 +85,7 @@ public class SecurityConfig {
                         // 지원자 로그인 전(계정 생성·비밀번호 재설정)에 쓰는 이메일 인증
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/email-verifications", "/api/recruitment/email-verifications/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/recruitment/applicants", "/api/recruitment/applicants/login",
-                                "/api/recruitment/applicants/password-reset").permitAll()
+                                "/api/recruitment/applicants/password-reset", "/api/recruitment/applicants/status").permitAll()
                         // 지원자 전용 API: anyRequest는 회원 역할만 통과시키므로 지원자 토큰용 규칙을 따로 둔다
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/applicants/me").hasRole("APPLICANT")
                         .requestMatchers(HttpMethod.GET, "/api/recruitment/results/document", "/api/recruitment/results/final").hasRole("APPLICANT")

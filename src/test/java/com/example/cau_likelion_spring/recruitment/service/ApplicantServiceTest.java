@@ -9,6 +9,8 @@ import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantLoginRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantPasswordResetRequest;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantSignupRequest;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusRequest;
+import com.example.cau_likelion_spring.recruitment.dto.ApplicantStatusResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import org.junit.jupiter.api.Test;
@@ -222,6 +224,55 @@ class ApplicantServiceTest {
         given(jwtTokenProvider.validateToken(TOKEN)).willReturn(JwtValidationType.EXPIRED_JWT_TOKEN);
 
         assertPasswordResetFails();
+    }
+
+    @Test
+    void 이번_회차에_계정이_없으면_지원_상태는_NEW() {
+        givenVerificationToken("SIGNUP", EMAIL);
+        Round round = openRound();
+        given(currentRoundFinder.find()).willReturn(round);
+        given(applicantRepository.findByRoundAndEmail(round, EMAIL)).willReturn(Optional.empty());
+
+        assertThat(applicantService.getStatus(statusRequest()).getStatus())
+                .isEqualTo(ApplicantStatusResponse.Status.NEW);
+    }
+
+    @Test
+    void 계정은_있고_제출_전이면_지원_상태는_IN_PROGRESS() {
+        givenVerificationToken("SIGNUP", EMAIL);
+        Round round = openRound();
+        Applicant applicant = givenApplicant(round, LocalDateTime.now());
+        given(applicationRepository.existsByApplicantAndRoundPart_Round(applicant, round)).willReturn(false);
+
+        assertThat(applicantService.getStatus(statusRequest()).getStatus())
+                .isEqualTo(ApplicantStatusResponse.Status.IN_PROGRESS);
+    }
+
+    @Test
+    void 제출_이력이_있으면_지원_상태는_APPLIED() {
+        givenVerificationToken("SIGNUP", EMAIL);
+        Round round = openRound();
+        Applicant applicant = givenApplicant(round, LocalDateTime.now());
+        given(applicationRepository.existsByApplicantAndRoundPart_Round(applicant, round)).willReturn(true);
+
+        assertThat(applicantService.getStatus(statusRequest()).getStatus())
+                .isEqualTo(ApplicantStatusResponse.Status.APPLIED);
+    }
+
+    @Test
+    void 비밀번호_재설정_용도의_인증_완료_토큰으로는_지원_상태를_조회할_수_없다() {
+        givenVerificationToken("PASSWORD_RESET", EMAIL);
+
+        assertThatThrownBy(() -> applicantService.getStatus(statusRequest()))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_INVALID_VERIFICATION_TOKEN);
+        verify(applicantRepository, never()).findByRoundAndEmail(any(), any());
+    }
+
+    private ApplicantStatusRequest statusRequest() {
+        ApplicantStatusRequest request = new ApplicantStatusRequest();
+        ReflectionTestUtils.setField(request, "verificationToken", TOKEN);
+        return request;
     }
 
     private void assertPasswordResetFails() {

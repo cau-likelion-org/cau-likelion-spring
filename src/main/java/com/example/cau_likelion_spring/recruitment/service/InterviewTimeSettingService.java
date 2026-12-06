@@ -61,15 +61,15 @@ public class InterviewTimeSettingService {
                         Collectors.mapping(LocalDateTime::toLocalTime, Collectors.toList())));
 
         return InterviewTimeSettingResponse.builder()
-                .ableStartDate(request.ableStartDate())
-                .ableEndDate(request.ableEndDate())
-                .ableStartTime(request.ableStartTime())
-                .ableEndTime(request.ableEndTime())
-                .timeUnit(request.timeUnit())
+                .startDate(request.startDate())
+                .endDate(request.endDate())
+                .dailyStartTime(request.dailyStartTime())
+                .dailyEndTime(request.dailyEndTime())
+                .slotHours(request.slotHours())
                 .editable(isEditable(round))
                 .slots(startTimesByDate.entrySet().stream()
                         .map(entry -> InterviewTimesByDateResponse.ofPreview(
-                                entry.getKey(), entry.getValue(), request.timeUnit(), request.ableEndTime()))
+                                entry.getKey(), entry.getValue(), request.slotHours(), request.dailyEndTime()))
                         .toList())
                 .build();
     }
@@ -81,8 +81,8 @@ public class InterviewTimeSettingService {
         validateEditable(round);
         List<LocalDateTime> slots = generateSlots(request);
 
-        round.updateInterviewTimeSetting(request.ableStartDate(), request.ableEndDate(),
-                request.ableStartTime(), request.ableEndTime(), request.timeUnit());
+        round.updateInterviewTimeSetting(request.startDate(), request.endDate(),
+                request.dailyStartTime(), request.dailyEndTime(), request.slotHours());
         // deleteAllByRound가 flush + clear하므로, 위 설정 변경이 먼저 반영된 뒤 칸을 교체한다
         interviewTimeRepository.deleteAllByRound(round);
         interviewTimeRepository.saveAll(slots.stream()
@@ -101,26 +101,26 @@ public class InterviewTimeSettingService {
      * 칸의 끝 시각은 저장하지 않고 응답에서 min(시작 + 단위, 하루 종료 시각)으로 계산한다.
      */
     private List<LocalDateTime> generateSlots(InterviewTimeSettingRequest request) {
-        if (request.ableEndDate().isBefore(request.ableStartDate())) {
+        if (request.endDate().isBefore(request.startDate())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING,
                     "면접 가능 종료일은 시작일과 같거나 이후여야 합니다.");
         }
-        if (ChronoUnit.DAYS.between(request.ableStartDate(), request.ableEndDate()) + 1 > MAX_PERIOD_DAYS) {
+        if (ChronoUnit.DAYS.between(request.startDate(), request.endDate()) + 1 > MAX_PERIOD_DAYS) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING,
                     "면접 가능 기간은 최대 " + MAX_PERIOD_DAYS + "일까지 설정할 수 있습니다.");
         }
-        if (!request.ableStartTime().isBefore(request.ableEndTime())) {
+        if (!request.dailyStartTime().isBefore(request.dailyEndTime())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_INTERVIEW_TIME_SETTING,
                     "면접 가능 종료 시각은 시작 시각 이후여야 합니다.");
         }
 
         // 하루 안에서만 계산하도록 분 단위로 다룬다 (LocalTime.plusMinutes는 자정을 넘으면 0시로 돌아감)
-        int dayStart = request.ableStartTime().toSecondOfDay() / 60;
-        int dayEnd = request.ableEndTime().toSecondOfDay() / 60;
-        int unit = request.timeUnit() * 60;
+        int dayStart = request.dailyStartTime().toSecondOfDay() / 60;
+        int dayEnd = request.dailyEndTime().toSecondOfDay() / 60;
+        int unit = request.slotHours() * 60;
 
         List<LocalDateTime> slots = new ArrayList<>();
-        for (LocalDate date = request.ableStartDate(); !date.isAfter(request.ableEndDate()); date = date.plusDays(1)) {
+        for (LocalDate date = request.startDate(); !date.isAfter(request.endDate()); date = date.plusDays(1)) {
             for (int minute = dayStart; minute < dayEnd; minute += unit) {
                 slots.add(date.atTime(LocalTime.ofSecondOfDay(minute * 60L)));
             }
@@ -140,7 +140,7 @@ public class InterviewTimeSettingService {
     private void validateEditable(Round round) {
         if (round.isApplyStarted(LocalDateTime.now())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INTERVIEW_TIME_LOCKED,
-                    "서류 접수가 시작된 후에는 면접 가능 시간을 수정할 수 없습니다. startDate=" + round.getStartDate());
+                    "서류 접수가 시작된 후에는 면접 가능 시간을 수정할 수 없습니다. applyStartAt=" + round.getApplyPeriod().getStartAt());
         }
         if (applicantInterviewTimeRepository.existsByInterviewTime_Round(round)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INTERVIEW_TIME_LOCKED,
@@ -155,15 +155,15 @@ public class InterviewTimeSettingService {
                         LinkedHashMap::new, Collectors.toList()));
 
         return InterviewTimeSettingResponse.builder()
-                .ableStartDate(round.getAbleStartDate())
-                .ableEndDate(round.getAbleEndDate())
-                .ableStartTime(round.getAbleStartTime())
-                .ableEndTime(round.getAbleEndTime())
-                .timeUnit(round.getTimeUnit())
+                .startDate(round.getInterviewTimeSetting().getStartDate())
+                .endDate(round.getInterviewTimeSetting().getEndDate())
+                .dailyStartTime(round.getInterviewTimeSetting().getDailyStartTime())
+                .dailyEndTime(round.getInterviewTimeSetting().getDailyEndTime())
+                .slotHours(round.getInterviewTimeSetting().getSlotHours())
                 .editable(isEditable(round))
                 .slots(timesByDate.entrySet().stream()
                         .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(),
-                                round.getTimeUnit(), round.getAbleEndTime()))
+                                round.getInterviewTimeSetting().getSlotHours(), round.getInterviewTimeSetting().getDailyEndTime()))
                         .toList())
                 .build();
     }

@@ -3,6 +3,7 @@ package com.example.cau_likelion_spring.recruitment.service;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicationResult;
+import com.example.cau_likelion_spring.recruitment.domain.ResultPublication;
 import com.example.cau_likelion_spring.recruitment.domain.ResultPublishStatus;
 import com.example.cau_likelion_spring.recruitment.domain.ResultTemplateType;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
@@ -99,7 +100,7 @@ public class ResultPublishService {
         validateConditions("최종", finalConditions(round));
         validateFinalSchedule(round, request);
 
-        round.reserveFinalResult(request.publishAt(), request.resultCheckDeadLine());
+        round.reserveFinalResult(request.publishAt(), request.resultCheckEndAt());
         return buildFinalResponse(round, now);
     }
 
@@ -196,23 +197,25 @@ public class ResultPublishService {
 
     /**
      * 서류 공개 < 최종 공개 < 결과 확인 종료 ≤ 모집 종료일 + 3개월.
-     * 모집 종료일은 우선 모집공고의 서류 모집 마감일(deadLine)로 본다.
+     * 모집 종료일은 우선 모집공고의 서류 모집 마감일(applyEndAt)로 본다.
      */
     private void validateFinalSchedule(Round round, FinalPublishReserveRequest request) {
-        if (!request.publishAt().isAfter(round.getDocumentResultPublishAt())) {
+        LocalDateTime documentPublishAt = round.getResultPublication().getDocumentPublishAt();
+        if (!request.publishAt().isAfter(documentPublishAt)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
-                    "최종 결과 공개 일시는 서류 결과 공개 일시(" + round.getDocumentResultPublishAt() + ") 이후여야 합니다.");
+                    "최종 결과 공개 일시는 서류 결과 공개 일시(" + documentPublishAt + ") 이후여야 합니다.");
         }
-        if (!request.resultCheckDeadLine().isAfter(request.publishAt())) {
+        if (!request.resultCheckEndAt().isAfter(request.publishAt())) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
                     "결과 확인 종료일은 최종 결과 공개 일시 이후여야 합니다.");
         }
-        if (round.getDeadLine() == null) {
+        LocalDateTime applyEndAt = round.getApplyPeriod().getEndAt();
+        if (applyEndAt == null) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
                     "모집공고의 서류 모집 마감일이 없어 결과 확인 기간을 검증할 수 없습니다. 모집공고 일정을 먼저 등록해주세요.");
         }
-        LocalDateTime retentionEnd = round.getDeadLine().plusMonths(REJECTED_RETENTION_MONTHS);
-        if (request.resultCheckDeadLine().isAfter(retentionEnd)) {
+        LocalDateTime retentionEnd = applyEndAt.plusMonths(REJECTED_RETENTION_MONTHS);
+        if (request.resultCheckEndAt().isAfter(retentionEnd)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
                     "결과 확인 종료일은 불합격자 보관 기간(서류 모집 마감일로부터 " + REJECTED_RETENTION_MONTHS
                             + "개월, " + retentionEnd + ")을 넘을 수 없습니다.");
@@ -235,7 +238,7 @@ public class ResultPublishService {
     private ResultPublishResponse buildDocumentResponse(Round round, LocalDateTime now) {
         ResultPublishStatus status = round.getDocumentPublishStatus(now);
         List<Condition> conditions = documentConditions(round);
-        return new ResultPublishResponse(status, round.getDocumentResultPublishAt(), null,
+        return new ResultPublishResponse(status, round.getResultPublication().getDocumentPublishAt(), null,
                 status == ResultPublishStatus.INPUTTING && allSatisfied(conditions),
                 status == ResultPublishStatus.RESERVED && round.getFinalPublishStatus(now) == ResultPublishStatus.INPUTTING,
                 conditions);
@@ -244,7 +247,8 @@ public class ResultPublishService {
     private ResultPublishResponse buildFinalResponse(Round round, LocalDateTime now) {
         ResultPublishStatus status = round.getFinalPublishStatus(now);
         List<Condition> conditions = finalConditions(round);
-        return new ResultPublishResponse(status, round.getFinalResultDate(), round.getResultCheckDeadLine(),
+        ResultPublication publication = round.getResultPublication();
+        return new ResultPublishResponse(status, publication.getFinalPublishAt(), publication.getResultCheckEndAt(),
                 status == ResultPublishStatus.INPUTTING
                         && round.getDocumentPublishStatus(now) != ResultPublishStatus.INPUTTING // 서류 예약이 먼저
                         && allSatisfied(conditions),

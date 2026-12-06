@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 접수 마감 시점 통계 스냅샷 (지표 1개 = 1행).
  * 지원 데이터를 파기해도 회차별 통계를 보여주기 위해 개인을 식별할 수 없는 집계만 보관한다.
- * basisDeadLine이 현재 Round.deadLine과 다르면(마감 연장) 해당 회차 행을 지우고 다시 만든다.
+ * basisApplyEndAt이 현재 Round.applyPeriod.endAt과 다르면(마감 연장) 해당 회차 행을 지우고 다시 만든다.
  */
 @Entity
 @Table(name = "recruitment_stats_snapshot")
@@ -51,16 +51,16 @@ public class StatsSnapshot extends BaseTimeEntity {
     private Double value;
 
     /** 집계 기준 마감 시각 */
-    private LocalDateTime basisDeadLine;
+    private LocalDateTime basisApplyEndAt;
 
     @Builder
     public StatsSnapshot(Round round, StatsMetricType metricType, String part, String dimensionKey,
-                         Double value, LocalDateTime basisDeadLine) {
+                         Double value, LocalDateTime basisApplyEndAt) {
         this.round = round;
         this.metricType = metricType;
         this.part = part;
         this.dimensionKey = dimensionKey;
         this.value = value;
-        this.basisDeadLine = basisDeadLine;
+        this.basisApplyEndAt = basisApplyEndAt;
     }
 }

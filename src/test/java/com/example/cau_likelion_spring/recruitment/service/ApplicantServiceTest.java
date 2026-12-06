@@ -107,7 +107,7 @@ class ApplicantServiceTest {
         givenVerificationToken("SIGNUP", EMAIL);
         LocalDateTime now = LocalDateTime.now();
         given(currentRoundFinder.find()).willReturn(
-                Round.builder().startDate(now.minusDays(7)).deadLine(now.minusMinutes(1)).build());
+                Round.builder().applyStartAt(now.minusDays(7)).applyEndAt(now.minusMinutes(1)).build());
 
         assertSignupFails(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD);
     }
@@ -153,7 +153,7 @@ class ApplicantServiceTest {
     @Test
     void 접수_마감_후_로그인하면_토큰은_발급하지만_폼_진입_시각은_갱신하지_않는다() {
         LocalDateTime now = LocalDateTime.now();
-        Round round = Round.builder().startDate(now.minusDays(7)).deadLine(now.minusMinutes(1)).build();
+        Round round = Round.builder().applyStartAt(now.minusDays(7)).applyEndAt(now.minusMinutes(1)).build();
         LocalDateTime enteredAt = now.minusDays(1);
         Applicant applicant = givenApplicant(round, enteredAt);
         given(passwordEncoder.matches("password1!", "encoded")).willReturn(true);
@@ -323,7 +323,7 @@ class ApplicantServiceTest {
 
     private Round openRound() {
         LocalDateTime now = LocalDateTime.now();
-        return Round.builder().startDate(now.minusDays(1)).deadLine(now.plusDays(1)).build();
+        return Round.builder().applyStartAt(now.minusDays(1)).applyEndAt(now.plusDays(1)).build();
     }
 
     private void assertSignupFails(ErrorCode expected) {

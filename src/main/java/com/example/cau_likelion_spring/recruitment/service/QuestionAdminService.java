@@ -189,7 +189,7 @@ public class QuestionAdminService {
     private void validateEditable(Round round, RoundPart roundPart) {
         if (round.isApplyStarted(LocalDateTime.now())) {
             throw new CustomException(ErrorCode.RECRUITMENT_QUESTION_LOCKED,
-                    "서류 접수가 시작된 후에는 문항을 수정할 수 없습니다. startDate=" + round.getStartDate());
+                    "서류 접수가 시작된 후에는 문항을 수정할 수 없습니다. applyStartAt=" + round.getApplyPeriod().getStartAt());
         }
         if (applicationRepository.existsByRoundPart(roundPart)) {
             throw new CustomException(ErrorCode.RECRUITMENT_QUESTION_LOCKED,

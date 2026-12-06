@@ -303,12 +303,13 @@ public class ApplicationService {
         if (round.isInApplyPeriod(now)) {
             return;
         }
-        if (!round.isApplyStarted(now) || round.getDeadLine() == null) {
+        LocalDateTime applyEndAt = round.getApplyPeriod().getEndAt();
+        if (!round.isApplyStarted(now) || applyEndAt == null) {
             throw new CustomException(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD);
         }
         // 여기부터는 마감 후
         LocalDateTime formEnteredAt = applicant.getFormEnteredAt();
-        if (formEnteredAt == null || formEnteredAt.isAfter(round.getDeadLine())) {
+        if (formEnteredAt == null || formEnteredAt.isAfter(applyEndAt)) {
             throw new CustomException(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD, "서류 접수 기간이 종료되었습니다.");
         }
     }

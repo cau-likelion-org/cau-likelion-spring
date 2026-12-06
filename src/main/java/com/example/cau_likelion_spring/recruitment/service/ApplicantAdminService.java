@@ -167,7 +167,7 @@ public class ApplicantAdminService {
 
         return timesByDate.entrySet().stream()
                 .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(),
-                        round.getTimeUnit(), round.getAbleEndTime()))
+                        round.getInterviewTimeSetting().getSlotHours(), round.getInterviewTimeSetting().getDailyEndTime()))
                 .toList();
     }
 
@@ -252,7 +252,7 @@ public class ApplicantAdminService {
                 .map(applicant -> {
                     Application application = applicationByApplicantId.get(applicant.getId());
                     Result result = application == null ? null : resultByApplicationId.get(application.getId());
-                    return ApplicantSummaryResponse.of(applicant, application, result, round.getDeadLine(), now);
+                    return ApplicantSummaryResponse.of(applicant, application, result, round.getApplyPeriod().getEndAt(), now);
                 })
                 .filter(condition::matches)
                 .toList();

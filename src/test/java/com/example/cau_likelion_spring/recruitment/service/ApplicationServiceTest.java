@@ -63,7 +63,7 @@ class ApplicationServiceTest {
     @Test
     void 제출한_지원자는_제출_일시와_지원_파트를_받는다() {
         LocalDateTime now = LocalDateTime.now();
-        Round round = Round.builder().startDate(now.minusDays(7)).deadLine(now.minusDays(1)).build();
+        Round round = Round.builder().applyStartAt(now.minusDays(7)).applyEndAt(now.minusDays(1)).build();
         Applicant applicant = givenApplicant(round);
         LocalDateTime submitAt = now.minusDays(2);
         given(applicationRepository.findByApplicantAndRoundPart_Round(applicant, round))
@@ -84,7 +84,7 @@ class ApplicationServiceTest {
     @Test
     void 접수_기간의_미제출_지원자는_제출_내역_없음과_접수_중을_받는다() {
         LocalDateTime now = LocalDateTime.now();
-        Round round = Round.builder().startDate(now.minusDays(1)).deadLine(now.plusDays(1)).build();
+        Round round = Round.builder().applyStartAt(now.minusDays(1)).applyEndAt(now.plusDays(1)).build();
         Applicant applicant = givenApplicant(round);
         given(applicationRepository.findByApplicantAndRoundPart_Round(applicant, round))
                 .willReturn(Optional.empty());
@@ -100,7 +100,7 @@ class ApplicationServiceTest {
     @Test
     void 마감_후의_미제출_지원자는_접수_중이_아니다() {
         LocalDateTime now = LocalDateTime.now();
-        Round round = Round.builder().startDate(now.minusDays(7)).deadLine(now.minusMinutes(1)).build();
+        Round round = Round.builder().applyStartAt(now.minusDays(7)).applyEndAt(now.minusMinutes(1)).build();
         Applicant applicant = givenApplicant(round);
         given(applicationRepository.findByApplicantAndRoundPart_Round(applicant, round))
                 .willReturn(Optional.empty());

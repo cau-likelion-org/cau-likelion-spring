@@ -16,6 +16,6 @@ public record FinalPublishReserveRequest(
         @NotNull LocalDateTime publishAt,
 
         @Schema(description = "결과 확인 종료일 (공개 일시 이후, 서류 모집 마감일 + 3개월 이내)", example = "2027-05-31T23:59:00")
-        @NotNull LocalDateTime resultCheckDeadLine
+        @NotNull LocalDateTime resultCheckEndAt
 ) {
 }

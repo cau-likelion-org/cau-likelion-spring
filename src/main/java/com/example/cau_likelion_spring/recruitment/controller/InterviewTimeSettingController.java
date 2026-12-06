@@ -31,9 +31,9 @@ public class InterviewTimeSettingController {
 
     @Operation(summary = "면접 가능 시간 격자 미리보기",
             description = "설정값으로 지원자에게 보일 날짜×시간 격자를 계산해 반환합니다. 저장하지 않으므로 slots의 id는 null입니다. "
-                    + "ableStartDate~ableEndDate의 매일 ableStartTime~ableEndTime을 앞에서부터 timeUnit(시간, 1·2·3) 단위로 나눕니다 "
+                    + "startDate~endDate의 매일 dailyStartTime~dailyEndTime을 앞에서부터 slotHours(시간, 1·2·3) 단위로 나눕니다 "
                     + "(예: 10:00~18:00, 2 → 10-12, 12-14, 14-16, 16-18 / 3 → 10-13, 13-16, 16-18, 남는 시간은 짧은 마지막 칸). "
-                    + "timeUnit이 1~3이 아니거나, 종료 시각이 시작 시각보다 빠르거나, 기간이 31일을 넘으면 400입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+                    + "slotHours가 1~3이 아니거나, 종료 시각이 시작 시각보다 빠르거나, 기간이 31일을 넘으면 400입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PostMapping("/preview")
     public ResponseEntity<InterviewTimeSettingResponse> preview(

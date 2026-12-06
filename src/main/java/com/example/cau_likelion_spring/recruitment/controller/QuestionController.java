@@ -36,7 +36,7 @@ public class QuestionController {
         return ResponseEntity.ok(questionService.getQuestions(roundPartId));
     }
 
-    private static final String LOCK_RULE = "서류 접수 시작일(startDate)이 지났거나 해당 파트에 지원서가 접수됐으면 409입니다(시작일 미설정이면 가능). "
+    private static final String LOCK_RULE = "서류 접수 시작일(applyStartAt)이 지났거나 해당 파트에 지원서가 접수됐으면 409입니다(시작일 미설정이면 가능). "
             + "ADMIN/PRESIDENT 권한이 필요합니다.";
     private static final String TYPE_RULE = "유형별 규칙: LONG_TEXT(장문)는 charLimit 필수·options 불가, "
             + "LINK(링크)·FILE(파일)은 charLimit·options 모두 불가, "

@@ -39,7 +39,7 @@ public class InterviewTimeService {
 
         return timesByDate.entrySet().stream()
                 .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(),
-                        round.getTimeUnit(), round.getAbleEndTime()))
+                        round.getInterviewTimeSetting().getSlotHours(), round.getInterviewTimeSetting().getDailyEndTime()))
                 .toList();
     }
 }

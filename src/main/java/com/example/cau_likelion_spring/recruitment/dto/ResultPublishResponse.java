@@ -17,7 +17,7 @@ public record ResultPublishResponse(
         LocalDateTime publishAt,
 
         @Schema(description = "결과 확인 종료일 (최종 결과만, 서류 결과이거나 예약 전이면 null)", example = "2027-05-31T23:59:00")
-        LocalDateTime resultCheckDeadLine,
+        LocalDateTime resultCheckEndAt,
 
         @Schema(description = "[예약] 버튼 활성 여부 (입력 중이고 조건을 모두 만족하면 true. 최종 결과는 서류 결과 공개 예약도 돼 있어야 true)", example = "false")
         boolean reservable,

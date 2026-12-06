@@ -44,7 +44,7 @@ public class ApplicantDataPurgeService {
     /** 파기 후보 회차 id (결과 확인 종료일이 정해진 회차, 오래된 회차 먼저) */
     @Transactional(readOnly = true)
     public List<Long> findCandidateRoundIds() {
-        return roundRepository.findAllByResultCheckDeadLineIsNotNullOrderByIdAsc().stream()
+        return roundRepository.findAllByResultPublication_ResultCheckEndAtIsNotNullOrderByIdAsc().stream()
                 .map(Round::getId)
                 .toList();
     }

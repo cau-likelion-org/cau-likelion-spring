@@ -59,7 +59,7 @@ public record ApplicantSummaryResponse(
 ) {
     /** application·result는 없으면 null */
     public static ApplicantSummaryResponse of(Applicant applicant, Application application, Result result,
-                                              LocalDateTime deadLine, LocalDateTime now) {
+                                              LocalDateTime applyEndAt, LocalDateTime now) {
         return new ApplicantSummaryResponse(
                 applicant.getId(),
                 application == null ? null : application.getId(),
@@ -70,7 +70,7 @@ public record ApplicantSummaryResponse(
                 application == null ? null : application.getRoundPart().getPart(),
                 applicant.getEmail(),
                 applicant.getPhone(),
-                ApplicantSubmitStatus.of(application, deadLine, now),
+                ApplicantSubmitStatus.of(application, applyEndAt, now),
                 application == null ? null : application.getSubmitAt(),
                 result == null ? null : result.getDocumentResult(),
                 result == null ? null : result.getFinalResult());

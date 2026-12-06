@@ -54,7 +54,7 @@ class InterviewTimeSettingServiceTest {
 
         assertThat(response.getSlots()).extracting(InterviewTimesByDateResponse::getDate).containsExactly(START, END);
         List<InterviewTimesByDateResponse.TimeSlot> day = response.getSlots().get(0).getTimes();
-        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getTime)
+        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getStartTime)
                 .containsExactly(time("10:00"), time("12:00"), time("14:00"), time("16:00"));
         assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getEndTime)
                 .containsExactly(time("12:00"), time("14:00"), time("16:00"), time("18:00"));
@@ -70,8 +70,8 @@ class InterviewTimeSettingServiceTest {
 
         service.saveSetting(request("10:00", "18:00", 2));
 
-        assertThat(round.getAbleStartDate()).isEqualTo(START);
-        assertThat(round.getTimeUnit()).isEqualTo(2);
+        assertThat(round.getInterviewTimeSetting().getStartDate()).isEqualTo(START);
+        assertThat(round.getInterviewTimeSetting().getSlotHours()).isEqualTo(2);
         verify(interviewTimeRepository).deleteAllByRound(round);
         ArgumentCaptor<List<InterviewTime>> saved = ArgumentCaptor.forClass(List.class);
         verify(interviewTimeRepository).saveAll(saved.capture());
@@ -88,7 +88,7 @@ class InterviewTimeSettingServiceTest {
         List<InterviewTimesByDateResponse.TimeSlot> day =
                 service.preview(request("10:00", "18:00", 3)).getSlots().get(0).getTimes();
 
-        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getTime)
+        assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getStartTime)
                 .containsExactly(time("10:00"), time("13:00"), time("16:00"));
         assertThat(day).extracting(InterviewTimesByDateResponse.TimeSlot::getEndTime)
                 .containsExactly(time("13:00"), time("16:00"), time("18:00"));
@@ -117,8 +117,8 @@ class InterviewTimeSettingServiceTest {
     @Test
     void 서류_접수가_시작되면_저장할_수_없다() {
         Round round = Round.builder()
-                .startDate(LocalDateTime.now().minusDays(1))
-                .deadLine(LocalDateTime.now().plusDays(1))
+                .applyStartAt(LocalDateTime.now().minusDays(1))
+                .applyEndAt(LocalDateTime.now().plusDays(1))
                 .build();
         given(currentRoundFinder.find()).willReturn(round);
 
@@ -141,8 +141,8 @@ class InterviewTimeSettingServiceTest {
 
     private Round notStartedRound() {
         return Round.builder()
-                .startDate(LocalDateTime.now().plusDays(7))
-                .deadLine(LocalDateTime.now().plusDays(14))
+                .applyStartAt(LocalDateTime.now().plusDays(7))
+                .applyEndAt(LocalDateTime.now().plusDays(14))
                 .build();
     }
 

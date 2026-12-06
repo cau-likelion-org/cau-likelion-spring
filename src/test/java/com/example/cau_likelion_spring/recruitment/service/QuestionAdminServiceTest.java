@@ -2,6 +2,7 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.recruitment.domain.ApplyPeriod;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewQuestion;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
@@ -142,7 +143,7 @@ class QuestionAdminServiceTest {
 
     @Test
     void 서류_접수가_시작됐으면_409로_막는다() {
-        ReflectionTestUtils.setField(round, "startDate", LocalDateTime.now().minusDays(1));
+        ReflectionTestUtils.setField(round, "applyPeriod", ApplyPeriod.of(LocalDateTime.now().minusDays(1), null));
 
         assertThatThrownBy(() -> service.saveQuestions(2L, new QuestionBulkSaveRequest(List.of(longText("지원 동기")))))
                 .isInstanceOf(CustomException.class)

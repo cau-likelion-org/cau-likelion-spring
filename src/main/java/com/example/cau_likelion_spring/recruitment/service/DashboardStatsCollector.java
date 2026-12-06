@@ -4,6 +4,7 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicationResult;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicationSource;
 import com.example.cau_likelion_spring.recruitment.domain.EnrollmentStatus;
 import com.example.cau_likelion_spring.recruitment.domain.Grade;
+import com.example.cau_likelion_spring.recruitment.domain.ApplyPeriod;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.StatsMetricType;
 import com.example.cau_likelion_spring.recruitment.domain.StatsSnapshot;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -56,7 +58,8 @@ public class DashboardStatsCollector {
         rows.add(StatsMetricType.CONVERSION_RATE, rate(identified, submitted));
 
         // 단계별 인원
-        long late = round.getDeadLine() == null ? 0 : dashboardStatsRepository.countLate(roundId, round.getDeadLine());
+        LocalDateTime applyEndAt = round.getApplyPeriod().getEndAt();
+        long late = applyEndAt == null ? 0 : dashboardStatsRepository.countLate(roundId, applyEndAt);
         rows.add(StatsMetricType.STAGE_IDENTIFIED, identified);
         rows.add(StatsMetricType.STAGE_SUBMITTED, submitted);
         rows.add(StatsMetricType.STAGE_NOT_SUBMITTED, Math.max(identified - submitted, 0));
@@ -88,9 +91,10 @@ public class DashboardStatsCollector {
         dashboardStatsRepository.countByDate(round.getId())
                 .forEach(dateCount -> countByDate.put(LocalDate.parse(dateCount.getSubmitDate()), dateCount.getCnt()));
 
-        LocalDate start = round.getStartDate() != null ? round.getStartDate().toLocalDate()
+        ApplyPeriod applyPeriod = round.getApplyPeriod();
+        LocalDate start = applyPeriod.getStartAt() != null ? applyPeriod.getStartAt().toLocalDate()
                 : (countByDate.isEmpty() ? null : countByDate.firstKey());
-        LocalDate end = round.getDeadLine() != null ? round.getDeadLine().toLocalDate()
+        LocalDate end = applyPeriod.getEndAt() != null ? applyPeriod.getEndAt().toLocalDate()
                 : (countByDate.isEmpty() ? null : countByDate.lastKey());
         if (start == null || end == null) {
             return;
@@ -186,7 +190,7 @@ public class DashboardStatsCollector {
                     .part(part)
                     .dimensionKey(dimensionKey)
                     .value(value)
-                    .basisDeadLine(round.getDeadLine())
+                    .basisApplyEndAt(round.getApplyPeriod().getEndAt())
                     .build());
         }
     }

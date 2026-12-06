@@ -16,13 +16,13 @@ import java.util.List;
 @Builder
 public class InterviewTimeSettingResponse {
 
-    private LocalDate ableStartDate;
-    private LocalDate ableEndDate;
-    private LocalTime ableStartTime;
-    private LocalTime ableEndTime;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    private LocalTime dailyStartTime;
+    private LocalTime dailyEndTime;
 
     /** 선택 단위 (시간, 1~3) */
-    private Integer timeUnit;
+    private Integer slotHours;
 
     /** 지금 수정할 수 있는지 (서류 접수 시작 후이거나 지원자가 시간을 고른 뒤면 false) */
     private boolean editable;

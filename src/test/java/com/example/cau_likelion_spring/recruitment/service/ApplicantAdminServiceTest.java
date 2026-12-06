@@ -54,7 +54,7 @@ class ApplicantAdminServiceTest {
 
     @Test
     void 작성_중_정상_제출_지각_제출_지원자를_가입_순으로_결과와_함께_반환한다() {
-        Round round = Round.builder().deadLine(DEADLINE).build();
+        Round round = Round.builder().applyEndAt(DEADLINE).build();
         RoundPart backend = RoundPart.builder().round(round).part("백엔드").headCount(10).build();
         Applicant notSubmitted = applicant(1L, round, "작성중");
         Applicant onTime = applicant(2L, round, "정시");
@@ -96,7 +96,7 @@ class ApplicantAdminServiceTest {
 
     @Test
     void roundId를_주면_그_회차의_지원자를_조회한다() {
-        Round pastRound = Round.builder().deadLine(DEADLINE).build();
+        Round pastRound = Round.builder().applyEndAt(DEADLINE).build();
         ReflectionTestUtils.setField(pastRound, "id", 5L);
         given(currentRoundFinder.findOrCurrent(5L)).willReturn(pastRound);
         given(applicantRepository.findAllByRoundOrderByIdAsc(pastRound)).willReturn(List.of(applicant(1L, pastRound, "14기")));
@@ -108,7 +108,7 @@ class ApplicantAdminServiceTest {
 
     @Test
     void 제출된_지원서가_없으면_결과를_조회하지_않는다() {
-        Round round = Round.builder().deadLine(DEADLINE).build();
+        Round round = Round.builder().applyEndAt(DEADLINE).build();
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "가입만")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
@@ -122,7 +122,7 @@ class ApplicantAdminServiceTest {
 
     @Test
     void 접수_마감이_지나도록_제출하지_않으면_미제출이다() {
-        Round round = Round.builder().deadLine(LocalDateTime.now().minusMinutes(1)).build();
+        Round round = Round.builder().applyEndAt(LocalDateTime.now().minusMinutes(1)).build();
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(applicant(1L, round, "미제출")));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
@@ -177,7 +177,7 @@ class ApplicantAdminServiceTest {
 
     /** 작성중(미제출), 정시(파트 5, 서류 PASS·면접 HOLD), 지각(파트 5, 결과 없음) */
     private void givenThreeApplicants() {
-        Round round = Round.builder().deadLine(DEADLINE).build();
+        Round round = Round.builder().applyEndAt(DEADLINE).build();
         RoundPart backend = RoundPart.builder().round(round).part("백엔드").headCount(10).build();
         ReflectionTestUtils.setField(backend, "id", 5L);
         Applicant inProgress = applicant(1L, round, "작성중");

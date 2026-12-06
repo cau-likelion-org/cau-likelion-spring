@@ -151,7 +151,7 @@ class ApplicantDataPurgeServiceTest {
 
     private Round givenRoundOnly(LocalDateTime resultCheckDeadLine, Integer year) {
         Generation generation = Generation.builder().number(14).year(year).status(GenerationStatus.BEFORE_ACTIVITY).build();
-        Round round = Round.builder().generation(generation).resultCheckDeadLine(resultCheckDeadLine).build();
+        Round round = Round.builder().generation(generation).resultCheckEndAt(resultCheckDeadLine).build();
         ReflectionTestUtils.setField(round, "id", 1L);
         given(roundRepository.findById(1L)).willReturn(Optional.of(round));
         return round;

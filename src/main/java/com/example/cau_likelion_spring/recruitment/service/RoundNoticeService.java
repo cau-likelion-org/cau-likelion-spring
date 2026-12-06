@@ -50,9 +50,9 @@ public class RoundNoticeService {
                     "현재 회차에 이미 모집공고가 등록되어 있습니다. 수정은 PUT을 사용하세요. roundId=" + round.getId());
         }
 
-        round.updateNoticeSchedule(request.startDate(), request.deadLine(),
-                request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
-                request.finalResultAnnounceDate(), request.otDate()); // 영속 상태라 더티 체킹으로 반영
+        round.updateNoticeSchedule(request.applyStartAt(), request.applyEndAt(),
+                request.documentResultAt(), request.interviewStartAt(), request.interviewEndAt(),
+                request.finalResultAt(), request.otAt()); // 영속 상태라 더티 체킹으로 반영
         updateVisibility(round, request);
 
         List<FAQ> faqs = saveFaqs(round, request.faqs());
@@ -72,7 +72,7 @@ public class RoundNoticeService {
      * 공고가 한 번도 등록되지 않았으면 404.
      */
     public RoundNoticeResponse getLatestNotice() {
-        Round round = roundRepository.findTopByStartDateIsNotNullOrderByIdDesc()
+        Round round = roundRepository.findTopByApplyPeriod_StartAtIsNotNullOrderByIdDesc()
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND,
                         "등록된 모집공고가 없습니다."));
         return RoundNoticeResponse.of(round, roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round),
@@ -88,9 +88,9 @@ public class RoundNoticeService {
                 .orElseThrow(() -> new CustomException(ErrorCode.RECRUITMENT_ROUND_NOT_FOUND,
                         "존재하지 않는 모집 회차입니다. roundId=" + roundId));
 
-        round.updateNoticeSchedule(request.startDate(), request.deadLine(),
-                request.documentResultDate(), request.interviewStartDate(), request.interviewDeadLine(),
-                request.finalResultAnnounceDate(), request.otDate());
+        round.updateNoticeSchedule(request.applyStartAt(), request.applyEndAt(),
+                request.documentResultAt(), request.interviewStartAt(), request.interviewEndAt(),
+                request.finalResultAt(), request.otAt());
         updateVisibility(round, request);
 
         // deleteAllByRound가 flush + clear하므로, 위 일정 변경이 먼저 반영된 뒤 FAQ를 교체한다
@@ -131,20 +131,20 @@ public class RoundNoticeService {
      * 꺼진 항목은 날짜가 없어도 되고, 날짜를 넣었다면 그 날짜도 순서 검사에 포함한다.
      */
     private void validateSchedule(RoundNoticeRequest request) {
-        requireWhenVisible(request.documentResultVisible(), "서류 결과발표", request.documentResultDate());
-        requireWhenVisible(request.interviewVisible(), "면접 시작", request.interviewStartDate());
-        requireWhenVisible(request.interviewVisible(), "면접 종료", request.interviewDeadLine());
-        requireWhenVisible(request.finalResultVisible(), "최종 결과발표", request.finalResultAnnounceDate());
-        requireWhenVisible(request.otVisible(), "OT", request.otDate());
+        requireWhenVisible(request.documentResultVisible(), "서류 결과발표", request.documentResultAt());
+        requireWhenVisible(request.interviewVisible(), "면접 시작", request.interviewStartAt());
+        requireWhenVisible(request.interviewVisible(), "면접 종료", request.interviewEndAt());
+        requireWhenVisible(request.finalResultVisible(), "최종 결과발표", request.finalResultAt());
+        requireWhenVisible(request.otVisible(), "OT", request.otAt());
 
         List<ScheduleItem> entered = Stream.of(
-                        new ScheduleItem("서류접수 시작", request.startDate()),
-                        new ScheduleItem("서류접수 마감", request.deadLine()),
-                        new ScheduleItem("서류 결과발표", request.documentResultDate()),
-                        new ScheduleItem("면접 시작", request.interviewStartDate()),
-                        new ScheduleItem("면접 종료", request.interviewDeadLine()),
-                        new ScheduleItem("최종 결과발표", request.finalResultAnnounceDate()),
-                        new ScheduleItem("OT", request.otDate()))
+                        new ScheduleItem("서류접수 시작", request.applyStartAt()),
+                        new ScheduleItem("서류접수 마감", request.applyEndAt()),
+                        new ScheduleItem("서류 결과발표", request.documentResultAt()),
+                        new ScheduleItem("면접 시작", request.interviewStartAt()),
+                        new ScheduleItem("면접 종료", request.interviewEndAt()),
+                        new ScheduleItem("최종 결과발표", request.finalResultAt()),
+                        new ScheduleItem("OT", request.otAt()))
                 .filter(item -> item.at() != null)
                 .toList();
         for (int i = 1; i < entered.size(); i++) {

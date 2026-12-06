@@ -3,6 +3,7 @@ package com.example.cau_likelion_spring.recruitment.dto;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicationSource;
 import com.example.cau_likelion_spring.recruitment.domain.EnrollmentStatus;
 import com.example.cau_likelion_spring.recruitment.domain.Grade;
+import com.example.cau_likelion_spring.recruitment.domain.ApplyPeriod;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.StatsMetricType;
 import com.example.cau_likelion_spring.recruitment.domain.StatsSnapshot;
@@ -124,9 +125,10 @@ public record DashboardResponse(
                     .map(row -> new DateCount(LocalDate.parse(row.getDimensionKey()), toLong(row.getValue())))
                     .sorted(Comparator.comparing(DateCount::date))
                     .toList();
-            LocalDate start = round.getStartDate() != null ? round.getStartDate().toLocalDate()
+            ApplyPeriod applyPeriod = round.getApplyPeriod();
+            LocalDate start = applyPeriod.getStartAt() != null ? applyPeriod.getStartAt().toLocalDate()
                     : (items.isEmpty() ? null : items.get(0).date());
-            LocalDate end = round.getDeadLine() != null ? round.getDeadLine().toLocalDate()
+            LocalDate end = applyPeriod.getEndAt() != null ? applyPeriod.getEndAt().toLocalDate()
                     : (items.isEmpty() ? null : items.get(items.size() - 1).date());
             return new DailySubmissions(start, end, items);
         }

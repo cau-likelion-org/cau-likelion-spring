@@ -20,7 +20,7 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
      * 모집공고가 등록된(서류접수 시작일이 있는) 회차 중 가장 최근에 만든 회차.
      * 새 기수 회차는 일정 없이 만들어지므로, 그 공고가 등록되기 전까지는 이전 기수 회차가 나온다.
      */
-    Optional<Round> findTopByStartDateIsNotNullOrderByIdDesc();
+    Optional<Round> findTopByApplyPeriod_StartAtIsNotNullOrderByIdDesc();
 
     /** 전체 회차 (최근에 만든 회차 먼저) */
     List<Round> findAllByOrderByIdDesc();
@@ -33,7 +33,7 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
     Optional<Round> findWithGenerationById(Long id);
 
     /** 결과 확인 종료일이 정해진 회차 (지원자 데이터 파기 대상 후보, 오래된 회차 먼저) */
-    List<Round> findAllByResultCheckDeadLineIsNotNullOrderByIdAsc();
+    List<Round> findAllByResultPublication_ResultCheckEndAtIsNotNullOrderByIdAsc();
 
     /**
      * 회차 행에 쓰기 락을 걸고 조회한다 (SELECT ... FOR UPDATE).

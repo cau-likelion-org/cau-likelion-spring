@@ -23,13 +23,13 @@ public enum ApplicantSubmitStatus {
     private final String label;
 
     /** application이 null이면 제출 전 (마감 전이면 작성 중, 마감 후면 미제출) */
-    public static ApplicantSubmitStatus of(Application application, LocalDateTime deadLine, LocalDateTime now) {
+    public static ApplicantSubmitStatus of(Application application, LocalDateTime applyEndAt, LocalDateTime now) {
         if (application == null) {
-            boolean beforeDeadLine = deadLine == null || !now.isAfter(deadLine);
-            return beforeDeadLine ? IN_PROGRESS : NOT_SUBMITTED;
+            boolean beforeApplyEnd = applyEndAt == null || !now.isAfter(applyEndAt);
+            return beforeApplyEnd ? IN_PROGRESS : NOT_SUBMITTED;
         }
         LocalDateTime submitAt = application.getSubmitAt();
-        boolean late = submitAt != null && deadLine != null && submitAt.isAfter(deadLine);
+        boolean late = submitAt != null && applyEndAt != null && submitAt.isAfter(applyEndAt);
         return late ? LATE_SUBMITTED : SUBMITTED;
     }
 }

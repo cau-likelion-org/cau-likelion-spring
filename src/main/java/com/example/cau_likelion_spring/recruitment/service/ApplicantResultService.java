@@ -68,7 +68,7 @@ public class ApplicantResultService {
         if (application.isEmpty()) {
             return ApplicantResultResponse.fixed(requestedStage, round, Status.NOT_SUBMITTED);
         }
-        if (round.getResultCheckDeadLine() != null && now.isAfter(round.getResultCheckDeadLine())) {
+        if (round.isResultCheckClosed(now)) {
             return ApplicantResultResponse.fixed(requestedStage, round, Status.CHECK_PERIOD_ENDED);
         }
 

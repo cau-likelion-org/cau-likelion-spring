@@ -38,6 +38,6 @@ public class DashboardService {
 
     /** 결과 확인 종료일이 지났으면 회차 종료 (종료일은 최종 결과 예약 때 정해지고, 그 전엔 진행 중으로 본다) */
     private boolean isClosed(Round round, LocalDateTime now) {
-        return round.getResultCheckDeadLine() != null && now.isAfter(round.getResultCheckDeadLine());
+        return round.isResultCheckClosed(now);
     }
 }

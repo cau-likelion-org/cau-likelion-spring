@@ -86,7 +86,7 @@ class ApplicantDeleteTest {
     }
 
     private Round round(LocalDateTime resultCheckDeadLine) {
-        Round round = Round.builder().resultCheckDeadLine(resultCheckDeadLine).build();
+        Round round = Round.builder().resultCheckEndAt(resultCheckDeadLine).build();
         ReflectionTestUtils.setField(round, "id", 1L);
         return round;
     }

@@ -61,10 +61,10 @@ class RoundNoticeServiceTest {
 
         RoundNoticeResponse response = service.createNotice(request(INTERVIEW_END, FINAL_RESULT, OT));
 
-        assertThat(response.finalResultAnnounceDate()).isEqualTo(FINAL_RESULT);
-        assertThat(round.getFinalResultAnnounceDate()).isEqualTo(FINAL_RESULT);
+        assertThat(response.finalResultAt()).isEqualTo(FINAL_RESULT);
+        assertThat(round.getNoticeSchedule().getFinalResultAt()).isEqualTo(FINAL_RESULT);
         // 공고 안내용 날짜라 공개 예약 시각(finalResultDate)은 비어 있고, 면접 결과 입력도 잠기지 않는다
-        assertThat(round.getFinalResultDate()).isNull();
+        assertThat(round.getResultPublication().getFinalPublishAt()).isNull();
         assertThat(round.getFinalPublishStatus(LocalDateTime.now())).isEqualTo(ResultPublishStatus.INPUTTING);
         assertThat(round.isFinalResultLocked(LocalDateTime.now())).isFalse();
     }
@@ -86,7 +86,7 @@ class RoundNoticeServiceTest {
         given(currentRoundFinder.find()).willReturn(round);
         given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
 
-        assertThat(service.getCurrentNotice().resultCheckDeadLine()).isEqualTo(resultCheckDeadLine);
+        assertThat(service.getCurrentNotice().resultCheckEndAt()).isEqualTo(resultCheckDeadLine);
     }
 
     @Test
@@ -95,7 +95,7 @@ class RoundNoticeServiceTest {
         given(currentRoundFinder.find()).willReturn(round);
         given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
 
-        assertThat(service.getCurrentNotice().resultCheckDeadLine()).isNull();
+        assertThat(service.getCurrentNotice().resultCheckEndAt()).isNull();
     }
 
     @Test
@@ -150,8 +150,8 @@ class RoundNoticeServiceTest {
         assertThat(response.interviewVisible()).isFalse();
         assertThat(response.finalResultVisible()).isFalse();
         assertThat(response.otVisible()).isFalse();
-        assertThat(response.interviewStartDate()).isNull();
-        assertThat(response.otDate()).isNull();
+        assertThat(response.interviewStartAt()).isNull();
+        assertThat(response.otAt()).isNull();
         assertThat(round.isNoticeRegistered()).isTrue();
     }
 

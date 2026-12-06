@@ -188,7 +188,7 @@ public class ApplicantCsvExportService {
 
     private String formatSlot(InterviewTime time, Round round) {
         LocalDateTime start = time.getInterviewDate();
-        TimeSlot slot = TimeSlot.of(null, start.toLocalTime(), round.getTimeUnit(), round.getAbleEndTime());
+        TimeSlot slot = TimeSlot.of(null, start.toLocalTime(), round.getInterviewTimeSetting().getSlotHours(), round.getInterviewTimeSetting().getDailyEndTime());
         String range = slot.getEndTime() == null
                 ? start.toLocalTime().format(TIME)
                 : start.toLocalTime().format(TIME) + "-" + slot.getEndTime().format(TIME);

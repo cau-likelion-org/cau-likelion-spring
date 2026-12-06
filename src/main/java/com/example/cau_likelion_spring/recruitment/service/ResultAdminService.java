@@ -18,6 +18,7 @@ import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse.Warning;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse.WarningType;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse;
+import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse.TimeSlot;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantInterviewTimeRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ResultRepository;
@@ -26,8 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -51,9 +52,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ResultAdminService {
-
-    /** 면접 가능 시간 슬롯 하나의 길이 (지원자는 10:00~10:15처럼 15분 단위로 고른다) */
-    private static final Duration INTERVIEW_SLOT_LENGTH = Duration.ofMinutes(15);
 
     private final CurrentRoundFinder currentRoundFinder;
     private final ApplicationRepository applicationRepository;
@@ -221,18 +219,33 @@ public class ResultAdminService {
     }
 
     /**
+     * 확정 일시가 지원자가 고른 칸 안인지 ([시작, 끝)).
+     * 칸 끝은 화면에 보여주는 것과 같은 규칙으로 계산한다 (시작 + slotHours, 하루 종료 시각을 넘으면 종료 시각. TimeSlot 참고).
+     * slotHours가 비어 있는 예전 데이터는 끝을 알 수 없어 시작 시각과 같을 때만 칸 안으로 본다.
+     */
+    private boolean isWithinSlot(LocalDateTime fixedInterviewDate, LocalDateTime slotStart, InterviewTimeSetting setting) {
+        LocalTime slotEndTime = TimeSlot.of(null, slotStart.toLocalTime(),
+                setting.getSlotHours(), setting.getDailyEndTime()).getEndTime();
+        if (slotEndTime == null) {
+            return fixedInterviewDate.equals(slotStart);
+        }
+        LocalDateTime slotEnd = slotStart.toLocalDate().atTime(slotEndTime);
+        return !fixedInterviewDate.isBefore(slotStart) && fixedInterviewDate.isBefore(slotEnd);
+    }
+
+    /**
      * 확정 면접 일정 경고 (저장은 막지 않는다).
-     * - 지원자가 고른 면접 가능 시간 슬롯([시작, 시작 + 15분)) 중 어디에도 속하지 않는 일시
+     * - 지원자가 고른 면접 가능 시간 칸([시작, 끝)) 중 어디에도 속하지 않는 일시
      * - 현재 회차에서 같은 일시에 다른 지원자가 이미 배정됨
      */
     private List<Warning> checkScheduleWarnings(Round round, Application application, LocalDateTime fixedInterviewDate) {
         List<Warning> warnings = new ArrayList<>();
 
+        InterviewTimeSetting setting = round.getInterviewTimeSetting();
         boolean inAvailableTime = applicantInterviewTimeRepository
                 .findAllByApplicantAndInterviewTime_Round(application.getApplicant(), round).stream()
                 .map(selected -> selected.getInterviewTime().getInterviewDate())
-                .anyMatch(slotStart -> !fixedInterviewDate.isBefore(slotStart)
-                        && fixedInterviewDate.isBefore(slotStart.plus(INTERVIEW_SLOT_LENGTH)));
+                .anyMatch(slotStart -> isWithinSlot(fixedInterviewDate, slotStart, setting));
         if (!inAvailableTime) {
             warnings.add(new Warning(WarningType.OUT_OF_AVAILABLE_TIME, "지원자가 선택한 면접 가능 시간이 아닙니다."));
         }

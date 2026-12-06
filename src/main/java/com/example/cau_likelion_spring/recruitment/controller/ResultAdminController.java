@@ -4,6 +4,7 @@ import com.example.cau_likelion_spring.recruitment.dto.DocumentResultRequest;
 import com.example.cau_likelion_spring.recruitment.dto.DocumentResultResponse;
 import com.example.cau_likelion_spring.recruitment.dto.FinalResultRequest;
 import com.example.cau_likelion_spring.recruitment.dto.FinalResultResponse;
+import com.example.cau_likelion_spring.recruitment.dto.InterviewInfoResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleRequest;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse;
 import com.example.cau_likelion_spring.recruitment.service.ResultAdminService;
@@ -48,6 +49,20 @@ public class ResultAdminController {
     public ResponseEntity<List<FinalResultResponse>> updateFinalResults(
             @Valid @RequestBody FinalResultRequest request) {
         return ResponseEntity.ok(resultAdminService.updateFinalResults(request));
+    }
+
+    @Operation(summary = "면접 정보 조회 (백오피스)",
+            description = "면접 정보 입력 화면용으로 서류 합격자(서류 결과 PASS) 전원의 면접 정보를 한 번에 반환합니다. "
+                    + "지원서별로 지원자가 고른 면접 가능 시간(지원자 상세의 interviewTimes와 같은 형태, 고르지 않았으면 빈 배열)과 "
+                    + "확정 면접 일시·장소(미입력이면 null)를 담습니다. 순서는 지원자 목록과 같은 가입 순입니다. "
+                    + "서류 합격자가 없으면 빈 배열입니다. roundId를 생략하면 현재 회차이고, 지난 회차는 조회만 할 수 있습니다. "
+                    + "없는 roundId면 404입니다. ADMIN/PRESIDENT 권한이 필요합니다.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
+    @GetMapping("/interview")
+    public ResponseEntity<List<InterviewInfoResponse>> getInterviewInfos(
+            @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)")
+            @RequestParam(required = false) Long roundId) {
+        return ResponseEntity.ok(resultAdminService.getInterviewInfos(roundId));
     }
 
     @Operation(summary = "확정 면접 일정 입력 (백오피스)",

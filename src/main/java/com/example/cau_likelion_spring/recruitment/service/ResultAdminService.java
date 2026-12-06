@@ -2,17 +2,22 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
+import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
+import com.example.cau_likelion_spring.recruitment.domain.InterviewTimeSetting;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.dto.DocumentResultRequest;
 import com.example.cau_likelion_spring.recruitment.dto.DocumentResultResponse;
 import com.example.cau_likelion_spring.recruitment.dto.FinalResultRequest;
 import com.example.cau_likelion_spring.recruitment.dto.FinalResultResponse;
+import com.example.cau_likelion_spring.recruitment.dto.InterviewInfoResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleRequest;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse.Warning;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse.WarningType;
+import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantInterviewTimeRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ResultRepository;
@@ -24,6 +29,7 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -148,6 +154,33 @@ public class ResultAdminService {
         result.changeInterviewSchedule(request.fixedInterviewDate(), spot); // 영속 상태라 더티 체킹으로 반영
 
         return InterviewScheduleResponse.of(result, checkScheduleWarnings(round, application, request.fixedInterviewDate()));
+    }
+
+    /**
+     * 면접 정보 입력 화면용: 서류 합격자 전원의 고른 면접 가능 시간과 확정 면접 일정 (roundId가 없으면 현재 회차).
+     * 순서는 지원자 목록과 같은 가입 순이다. 테이블별로 한 번씩만 조회해 메모리에서 합친다.
+     */
+    @Transactional(readOnly = true)
+    public List<InterviewInfoResponse> getInterviewInfos(Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
+        List<Application> applications = applicationRepository.findAllByRoundPart_Round(round);
+        if (applications.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<InterviewTime>> pickedByApplicantId = applicantInterviewTimeRepository
+                .findAllByInterviewTime_Round(round).stream()
+                .collect(Collectors.groupingBy(picked -> picked.getApplicant().getId(),
+                        Collectors.mapping(ApplicantInterviewTime::getInterviewTime, Collectors.toList())));
+        InterviewTimeSetting setting = round.getInterviewTimeSetting();
+
+        return resultRepository.findAllByApplicationIn(applications).stream()
+                .filter(Result::isDocumentPassed)
+                .sorted(Comparator.comparing(result -> result.getApplicant().getId()))
+                .map(result -> InterviewInfoResponse.of(result, InterviewTimesByDateResponse.groupByDate(
+                        pickedByApplicantId.getOrDefault(result.getApplicant().getId(), List.of()),
+                        setting.getSlotHours(), setting.getDailyEndTime())))
+                .toList();
     }
 
     /**

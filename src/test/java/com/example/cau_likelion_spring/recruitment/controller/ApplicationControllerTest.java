@@ -128,20 +128,20 @@ class ApplicationControllerTest {
     }
 
     @Test
-    void 회원_토큰이나_토큰_없이_제출_내역을_조회하면_403() throws Exception {
+    void 회원_토큰으로_제출_내역을_조회하면_403_토큰이_없으면_401() throws Exception {
         String memberToken = jwtTokenProvider.createAccessToken(7L, MemberRole.BABY_LION);
 
         mockMvc.perform(get(SUBMIT_URL + "/me").header("Authorization", "Bearer " + memberToken))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get(SUBMIT_URL + "/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(applicationService);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {SUBMIT_URL, CHECK_URL})
-    void 회원_토큰이나_토큰_없이_호출하면_403(String url) throws Exception {
+    void 회원_토큰으로_호출하면_403_토큰이_없으면_401(String url) throws Exception {
         String body = url.equals(SUBMIT_URL) ? SUBMIT_BODY : CHECK_BODY;
         String memberToken = jwtTokenProvider.createAccessToken(7L, MemberRole.BABY_LION);
 
@@ -149,7 +149,7 @@ class ApplicationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(applicationService);
     }

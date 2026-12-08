@@ -7,6 +7,7 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
+import com.example.cau_likelion_spring.recruitment.domain.InterviewTimeSetting;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
 import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
@@ -27,11 +28,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -158,17 +156,12 @@ public class ApplicantAdminService {
 
     /** 지원자가 고른 면접 가능 시간을 날짜별로 묶는다 (지원자 조회 API와 같은 형식) */
     private List<InterviewTimesByDateResponse> findInterviewTimes(Applicant applicant, Round round) {
-        Map<LocalDate, List<InterviewTime>> timesByDate = applicantInterviewTimeRepository
+        List<InterviewTime> picked = applicantInterviewTimeRepository
                 .findAllByApplicantAndInterviewTime_Round(applicant, round).stream()
                 .map(ApplicantInterviewTime::getInterviewTime)
-                .sorted(Comparator.comparing(InterviewTime::getInterviewDate))
-                .collect(Collectors.groupingBy(time -> time.getInterviewDate().toLocalDate(),
-                        LinkedHashMap::new, Collectors.toList()));
-
-        return timesByDate.entrySet().stream()
-                .map(entry -> InterviewTimesByDateResponse.of(entry.getKey(), entry.getValue(),
-                        round.getInterviewTimeSetting().getSlotHours(), round.getInterviewTimeSetting().getDailyEndTime()))
                 .toList();
+        InterviewTimeSetting setting = round.getInterviewTimeSetting();
+        return InterviewTimesByDateResponse.groupByDate(picked, setting.getSlotHours(), setting.getDailyEndTime());
     }
 
     /**

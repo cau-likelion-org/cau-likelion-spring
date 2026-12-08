@@ -40,14 +40,18 @@ public class InterviewAnswer extends BaseTimeEntity {
     @Column(columnDefinition = "TEXT")
     private String answer;
 
+    /** 파일 문항 답변의 파일 크기 (바이트, 제출 때 S3에서 확인한 값). 파일 문항이 아니거나 크기 저장 전 답변이면 null */
+    private Long fileSize;
+
     @Builder
     public InterviewAnswer(InterviewQuestion interviewQuestion, RoundPart roundPart, Round round,
-                           Application application, Applicant applicant, String answer) {
+                           Application application, Applicant applicant, String answer, Long fileSize) {
         this.interviewQuestion = interviewQuestion;
         this.roundPart = roundPart;
         this.round = round;
         this.application = application;
         this.applicant = applicant;
         this.answer = answer;
+        this.fileSize = fileSize;
     }
 }

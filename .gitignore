@@ -53,3 +53,11 @@ IMPLEMENTATION_LOG.md
 ### Load test results (local-only) ###
 loadtest/results/*
 !loadtest/results/.gitkeep
+
+### Image WebP migration outputs (local-only) ###
+scripts/image-webp-migration/*.csv
+scripts/image-webp-migration/*.tmp
+scripts/image-webp-migration/02-update-urls.sql
+scripts/image-webp-migration/03-rollback-urls.sql
+scripts/image-webp-migration/.venv/
+scripts/image-webp-migration/__pycache__/

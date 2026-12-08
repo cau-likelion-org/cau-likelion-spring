@@ -141,7 +141,10 @@ def to_webp_url(url):
 def to_webp(data, max_side, quality):
     """이미지 바이트를 WebP 바이트로 바꾼다. 긴 변이 max_side보다 클 때만 줄인다."""
     with Image.open(io.BytesIO(data)) as original:
-        if original.format == "GIF" or getattr(original, "is_animated", False):
+        # 스마트폰 사진(MPO)도 한 파일에 여러 장이 들어 있어 is_animated가 True로 나오지만 움직이는 이미지가 아니다.
+        # 그래서 GIF와 움직이는 PNG(APNG)/WebP만 건너뛰고, MPO는 첫 장(실제 사진)을 변환한다.
+        animated = getattr(original, "is_animated", False) and original.format in ("PNG", "WEBP")
+        if original.format == "GIF" or animated:
             raise SkipImage("GIF/움직이는 이미지")
 
         # CMYK 이미지의 색 프로필은 RGB로 바꾼 뒤에는 맞지 않으므로 버린다

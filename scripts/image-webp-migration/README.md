@@ -37,7 +37,7 @@ pip install -r requirements.txt
 AWS_ACCESS_KEY=...
 AWS_SECRET_KEY=...
 AWS_REGION=ap-northeast-2
-AWS_S3_BUCKET=chunghaha-storage
+AWS_S3_BUCKET=chunghaha-s3
 ```
 
 ## 1. 대상 목록 뽑기 (EC2)
@@ -62,7 +62,7 @@ wc -l ~/targets.csv && head ~/targets.csv
 scp -i <키.pem> <사용자>@<EC2 주소>:~/targets.csv scripts/image-webp-migration/
 ```
 
-> `head`로 본 주소가 `https://chunghaha-storage.s3...amazonaws.com/...` 형태가 아니라 CloudFront 등 다른 도메인이면,
+> `head`로 본 주소가 `https://chunghaha-s3.s3...amazonaws.com/...` 형태가 아니라 CloudFront 등 다른 도메인이면,
 > 아래 2·3단계 명령에 `--extra-host <그 도메인>`을 붙여 주세요.
 
 ## 2. 시험 실행 (노트북)

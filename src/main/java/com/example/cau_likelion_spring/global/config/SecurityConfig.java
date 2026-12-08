@@ -1,12 +1,16 @@
 package com.example.cau_likelion_spring.global.config;
 
+import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.global.exception.ErrorResponse;
 import com.example.cau_likelion_spring.global.jwt.JwtAuthenticationFilter;
 import com.example.cau_likelion_spring.member.domain.MemberRole;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -19,7 +23,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -44,6 +51,7 @@ public class SecurityConfig {
             .toArray(String[]::new);
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectMapper objectMapper;
 
     /** 콤마로 구분해서 여러 개(예: 로컬 개발용 + 배포 도메인) 등록 가능 */
     @Value("${app.frontend-base-url}")
@@ -104,9 +112,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/generations").permitAll()
                         .anyRequest().hasAnyRole(MEMBER_ROLES)
                 )
+                // 토큰이 없거나 유효하지 않으면 401, 인증은 됐지만 권한이 없으면 403
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, e) -> writeError(response, ErrorCode.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, e) -> writeError(response, ErrorCode.FORBIDDEN)))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+        response.setStatus(errorCode.getHttpStatus().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write(objectMapper.writeValueAsString(ErrorResponse.of(errorCode)));
     }
 
     private CorsConfigurationSource corsConfigurationSource() {

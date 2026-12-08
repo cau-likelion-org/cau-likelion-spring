@@ -31,7 +31,7 @@ public record InterviewScheduleResponse(
     }
 
     public enum WarningType {
-        /** 지원자가 고른 면접 가능 시간(15분 단위 슬롯) 밖의 일시 */
+        /** 지원자가 고른 면접 가능 시간 칸(시작~시작 + slotHours) 밖의 일시 */
         OUT_OF_AVAILABLE_TIME,
         /** 같은 일시에 다른 지원자가 이미 배정됨 */
         DUPLICATE_SCHEDULE

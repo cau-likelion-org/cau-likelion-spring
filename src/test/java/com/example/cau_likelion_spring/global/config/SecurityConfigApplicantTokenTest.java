@@ -16,14 +16,20 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 지원자 토큰으로 회원 API(@AuthenticationPrincipal Long memberId)에 접근할 수 없는지 확인 */
+/**
+ * 지원자 토큰으로 회원 API(@AuthenticationPrincipal Long memberId)에 접근할 수 없는지,
+ * 인증 실패(토큰 없음·위조·만료)는 401, 권한 없음은 403으로 응답하는지 확인
+ */
 @WebMvcTest(controllers = MemberController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenProvider.class})
 @TestPropertySource(properties = {
-        "jwt.secret=test-secret-key-for-jwt-token-provider-test-0123456789",
+        "jwt.secret=" + SecurityConfigApplicantTokenTest.SECRET,
         "jwt.access-token-expiration=1h",
         "jwt.refresh-token-expiration=14d",
         "jwt.signup-token-expiration=10m",
@@ -32,6 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.frontend-base-url=http://localhost:3000"
 })
 class SecurityConfigApplicantTokenTest {
+
+    static final String SECRET = "test-secret-key-for-jwt-token-provider-test-0123456789";
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,12 +78,47 @@ class SecurityConfigApplicantTokenTest {
         String token = jwtTokenProvider.createApplicantToken(3L);
 
         mockMvc.perform(get("/api/members/me").header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
-    void 토큰_없이_회원_API에_접근하면_403() throws Exception {
+    void 토큰_없이_회원_API에_접근하면_401() throws Exception {
         mockMvc.perform(get("/api/members/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void 형식이_깨진_토큰으로_회원_API에_접근하면_401() throws Exception {
+        mockMvc.perform(get("/api/members/me").header("Authorization", "Bearer not-a-jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void 서명이_틀린_토큰으로_회원_API에_접근하면_401() throws Exception {
+        String token = jwtTokenProvider.createAccessToken(3L, MemberRole.BABY_LION);
+        String forged = token.substring(0, token.length() - 4) + "AAAA";
+
+        mockMvc.perform(get("/api/members/me").header("Authorization", "Bearer " + forged))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void 만료된_토큰으로_회원_API에_접근하면_401() throws Exception {
+        String token = expiredAccessToken();
+
+        mockMvc.perform(get("/api/members/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    /** 같은 키로 만료 시간이 이미 지난 액세스 토큰을 만든다 */
+    private String expiredAccessToken() {
+        JwtTokenProvider expiredProvider = new JwtTokenProvider(SECRET,
+                Duration.ofSeconds(-1), Duration.ofDays(14), Duration.ofMinutes(10), Duration.ofHours(6), Duration.ofMinutes(30));
+        return expiredProvider.createAccessToken(3L, MemberRole.BABY_LION);
     }
 }

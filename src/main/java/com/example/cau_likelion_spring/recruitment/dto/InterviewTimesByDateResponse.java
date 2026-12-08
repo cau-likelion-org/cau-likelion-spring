@@ -6,7 +6,12 @@ import lombok.Getter;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 면접 가능 시간 응답 (날짜별로 묶음).
@@ -21,6 +26,18 @@ public class InterviewTimesByDateResponse {
     private LocalDate date;
 
     private List<TimeSlot> times;
+
+    /** 저장된 칸들을 일시 순으로 정렬해 날짜별로 묶는다 (지원자가 고른 면접 가능 시간 표시용) */
+    public static List<InterviewTimesByDateResponse> groupByDate(Collection<InterviewTime> interviewTimes,
+                                                                 Integer slotHours, LocalTime dailyEndTime) {
+        Map<LocalDate, List<InterviewTime>> timesByDate = interviewTimes.stream()
+                .sorted(Comparator.comparing(InterviewTime::getInterviewDate))
+                .collect(Collectors.groupingBy(time -> time.getInterviewDate().toLocalDate(),
+                        LinkedHashMap::new, Collectors.toList()));
+        return timesByDate.entrySet().stream()
+                .map(entry -> of(entry.getKey(), entry.getValue(), slotHours, dailyEndTime))
+                .toList();
+    }
 
     /** 저장된 칸 (slotHours이 비어 있는 예전 데이터면 endTime은 null) */
     public static InterviewTimesByDateResponse of(LocalDate date, List<InterviewTime> interviewTimes,

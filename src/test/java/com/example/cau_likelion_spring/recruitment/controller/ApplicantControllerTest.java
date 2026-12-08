@@ -182,13 +182,13 @@ class ApplicantControllerTest {
     }
 
     @Test
-    void 회원_토큰이나_토큰_없이_본인_정보를_조회하면_403() throws Exception {
+    void 회원_토큰으로_본인_정보를_조회하면_403_토큰이_없으면_401() throws Exception {
         String memberToken = jwtTokenProvider.createAccessToken(7L, MemberRole.BABY_LION);
 
         mockMvc.perform(get("/api/recruitment/applicants/me").header("Authorization", "Bearer " + memberToken))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/recruitment/applicants/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(applicantService);
     }

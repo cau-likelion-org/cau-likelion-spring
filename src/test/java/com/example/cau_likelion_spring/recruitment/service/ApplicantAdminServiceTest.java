@@ -63,7 +63,7 @@ class ApplicantAdminServiceTest {
         Application lateApplication = application(30L, late, backend, DEADLINE.plusMinutes(1));
         Result onTimeResult = Result.builder()
                 .application(onTimeApplication).applicant(onTime)
-                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
+                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.FAIL)
                 .build();
 
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
@@ -89,7 +89,7 @@ class ApplicantAdminServiceTest {
         assertThat(second.studentNumber()).isEqualTo("20240002");
         assertThat(second.part()).isEqualTo("백엔드");
         assertThat(second.documentResult()).isEqualTo(ApplicationResult.PASS);
-        assertThat(second.finalResult()).isEqualTo(ApplicationResult.HOLD);
+        assertThat(second.finalResult()).isEqualTo(ApplicationResult.FAIL);
 
         assertThat(response.get(2).documentResult()).isNull();
     }
@@ -162,8 +162,8 @@ class ApplicantAdminServiceTest {
     }
 
     @Test
-    void 면접_보류는_최종_합격_탈락_어디에도_걸리지_않는다() {
-        givenThreeApplicants(); // 정시: 서류 합격, 면접 보류
+    void 면접_결과_미입력은_최종_합격_탈락_어디에도_걸리지_않는다() {
+        givenThreeApplicants(); // 정시: 서류 합격, 면접 결과 미입력
 
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 null, null, List.of(ApplicantResultFilter.FINAL_PASS, ApplicantResultFilter.FINAL_FAIL), null);
@@ -175,7 +175,7 @@ class ApplicantAdminServiceTest {
         return new ApplicantSearchCondition(null, null, null, keyword);
     }
 
-    /** 작성중(미제출), 정시(파트 5, 서류 PASS·면접 HOLD), 지각(파트 5, 결과 없음) */
+    /** 작성중(미제출), 정시(파트 5, 서류 PASS·면접 미입력), 지각(파트 5, 결과 없음) */
     private void givenThreeApplicants() {
         Round round = Round.builder().applyEndAt(DEADLINE).build();
         RoundPart backend = RoundPart.builder().round(round).part("백엔드").headCount(10).build();
@@ -187,7 +187,7 @@ class ApplicantAdminServiceTest {
         Application lateApplication = application(30L, late, backend, DEADLINE.plusMinutes(1));
         Result onTimeResult = Result.builder()
                 .application(onTimeApplication).applicant(onTime)
-                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
+                .documentResult(ApplicationResult.PASS)
                 .build();
 
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);

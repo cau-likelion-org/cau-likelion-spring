@@ -101,7 +101,7 @@ public record DashboardResponse(
     ) {
     }
 
-    @Schema(description = "단계별 인원 (보류·미입력은 합격·불합격 어디에도 세지 않음)")
+    @Schema(description = "단계별 인원 (미입력은 합격·불합격 어디에도 세지 않음)")
     public record Stages(
             @Schema(description = "본인 확인 (계정 만든 사람)", example = "52") long identified,
             @Schema(description = "서류 제출", example = "42") long submitted,

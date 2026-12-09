@@ -27,7 +27,6 @@ import java.util.stream.Stream;
  * 백오피스 전형별(서류·최종) 결과 공개 예약·취소 (현재 회차 기준).
  *
  * 공개는 별도 처리 없이 "예약 시각이 지났는지"로 판정한다 (ResultPublishStatus) → 예약 시각이 되면 일괄 공개된다.
- * 보류(HOLD)자는 공개 대상에서 제외되며, 지원자 결과 조회 API에서 "평가 중"으로 보여준다.
  * 예약 중(RESERVED)에는 해당 전형의 결과·면접 일정·발표 문구 입력이 잠긴다 (ResultAdminService, ResultTemplateService).
  * 최종 결과는 서류 결과 공개 예약 이후에만 예약할 수 있고, 서류 결과 예약은 최종 결과 예약이 없을 때만 취소할 수 있다.
  */

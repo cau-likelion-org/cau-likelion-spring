@@ -30,8 +30,8 @@ import java.util.Optional;
  * 판정 순서
  * 1. 이번 회차에 제출한 지원서가 없으면 NOT_SUBMITTED
  * 2. 결과 확인 종료일이 지났으면 CHECK_PERIOD_ENDED (종료일은 최종 결과 예약 때 정해지고, 그 전에는 판정하지 않는다)
- * 3. 서류: 공개 전이거나 보류·미입력이면 EVALUATING, 불합격이면 서류 불합격 문구 (최종 조회여도 여기서 끝)
- * 4. 최종: 공개 전이거나 보류·미입력이면 EVALUATING, 합격·불합격이면 최종 문구
+ * 3. 서류: 공개 전이거나 미입력이면 EVALUATING, 불합격이면 서류 불합격 문구 (최종 조회여도 여기서 끝)
+ * 4. 최종: 공개 전이거나 미입력이면 EVALUATING, 합격·불합격이면 최종 문구
  *
  * 조회할 때마다 DB에서 계산하므로 공개 후 결과·면접 정보·문구를 수정하면 바로 반영된다.
  * 문구는 백오피스 미리보기와 같은 ResultMessageRenderer로 치환한다.
@@ -76,7 +76,7 @@ public class ApplicantResultService {
 
         // 서류 결과
         if (round.getDocumentPublishStatus(now) != ResultPublishStatus.PUBLISHED
-                || result == null || !isDecided(result.getDocumentResult())) {
+                || result == null || result.getDocumentResult() == null) {
             return ApplicantResultResponse.fixed(Stage.DOCUMENT, round, Status.EVALUATING);
         }
         if (result.getDocumentResult() == ApplicationResult.FAIL) {
@@ -87,17 +87,12 @@ public class ApplicantResultService {
         }
 
         // 최종 결과 (서류 합격자)
-        if (round.getFinalPublishStatus(now) != ResultPublishStatus.PUBLISHED || !isDecided(result.getFinalResult())) {
+        if (round.getFinalPublishStatus(now) != ResultPublishStatus.PUBLISHED || result.getFinalResult() == null) {
             return ApplicantResultResponse.fixed(Stage.FINAL, round, Status.EVALUATING);
         }
         return result.getFinalResult() == ApplicationResult.PASS
                 ? rendered(Stage.FINAL, Status.PASS, ResultTemplateType.FINAL_PASS, round, applicant, result)
                 : rendered(Stage.FINAL, Status.FAIL, ResultTemplateType.FINAL_FAIL, round, applicant, result);
-    }
-
-    /** 합격·불합격으로 정해졌는지 (미입력·보류는 지원자에게 공개하지 않는다) */
-    private boolean isDecided(ApplicationResult applicationResult) {
-        return applicationResult == ApplicationResult.PASS || applicationResult == ApplicationResult.FAIL;
     }
 
     /** 회차의 결과 안내 문구(저장 전이면 기본 문구)를 지원자 값으로 치환한다 */

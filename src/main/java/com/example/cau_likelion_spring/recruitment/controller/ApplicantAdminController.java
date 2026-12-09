@@ -62,7 +62,7 @@ public class ApplicantAdminController {
                     + "필터·검색은 모두 선택이며, 한 파라미터에 쉼표로 여러 값을 넣으면 하나라도 맞으면 통과(OR), "
                     + "파라미터끼리는 모두 맞아야 통과(AND)합니다. "
                     + "결과 필터(result)는 서류 탈락·서류 합격·최종 탈락·최종 합격 4가지이고, 서류 합격에는 최종 결과가 나온 지원자도 포함됩니다"
-                    + "(보류·미입력은 어느 값에도 해당하지 않음). "
+                    + "(미입력은 어느 값에도 해당하지 않음). "
                     + "예) ?submitStatus=SUBMITTED,LATE_SUBMITTED&roundPartId=2&result=DOCUMENT_PASS&keyword=홍길 "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")

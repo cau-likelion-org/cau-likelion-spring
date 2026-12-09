@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 백오피스 전체 지원자 목록의 한 줄.
  * 제출 전(작성 중·미제출) 지원자는 이름·이메일·전화번호만 있고, 지원서 정보(applicationId·학번·학과·파트·제출 일시)가 null이다.
- * 결과는 운영진이 입력하기 전이면 null이다 (보류는 HOLD).
+ * 결과는 운영진이 입력하기 전이면 null이다.
  */
 @Schema(description = "백오피스 지원자 목록 항목")
 public record ApplicantSummaryResponse(
@@ -51,10 +51,10 @@ public record ApplicantSummaryResponse(
         @Schema(description = "제출 일시 (미제출이면 null)", example = "2027-03-05T14:30:00")
         LocalDateTime submittedAt,
 
-        @Schema(description = "서류 결과 (PASS/FAIL/HOLD, 미입력이면 null)", example = "PASS")
+        @Schema(description = "서류 결과 (PASS/FAIL, 미입력이면 null)", example = "PASS")
         ApplicationResult documentResult,
 
-        @Schema(description = "면접 결과 (PASS/FAIL/HOLD, 미입력이면 null)", example = "HOLD")
+        @Schema(description = "면접 결과 (PASS/FAIL, 미입력이면 null)", example = "FAIL")
         ApplicationResult finalResult
 ) {
     /** application·result는 없으면 null */

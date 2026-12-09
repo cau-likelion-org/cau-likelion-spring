@@ -27,7 +27,9 @@ public final class MemberScoreCalculator {
                 + lateSubmitCount * LATE_SUBMIT_PENALTY
                 + missedCount * MISSED_PENALTY;
 
-        return Math.max(total, 0);
+        // 감점 단위가 모두 0.1점의 배수라 소수 첫째 자리로 반올림한다.
+        // double은 0.2를 정확히 표현하지 못해 3.0 - 0.5 - 2.0 - 0.4가 0.09999999999999998처럼 나오기 때문
+        return Math.max(Math.round(total * 10) / 10.0, 0);
     }
 
     /** 출결관리 화면(8.3.4)의 "감점" 컬럼용 - 과제 감점은 제외하고 출결로 인한 감점 크기만(양수로) 반환한다. */

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * 지원 결과.
  * "result"는 의미가 너무 일반적이고 일부 DB에서 키워드로 쓰여 헷갈릴 수 있어,
  * recruitment_ 접두어를 붙인 테이블명을 명시한다.
- * 결과 미입력은 null, 보류(HOLD)는 입력된 것으로 취급한다.
+ * 결과 미입력은 null이다.
  */
 @Entity
 @Table(name = "recruitment_result")

@@ -35,7 +35,7 @@ public record ResultPublishResponse(
             @Schema(description = "조건 종류", example = "DOCUMENT_RESULT_ENTERED")
             ResultPublishCondition type,
 
-            @Schema(description = "조건 설명", example = "전원 서류 결과 입력 (보류 포함)")
+            @Schema(description = "조건 설명", example = "전원 서류 결과 입력")
             String label,
 
             @Schema(description = "충족 여부 (achieved == total)", example = "false")

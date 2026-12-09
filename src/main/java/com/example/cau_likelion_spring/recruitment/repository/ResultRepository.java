@@ -34,7 +34,7 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
 
     Optional<Result> findByApplication(Application application);
 
-    /** 해당 회차에서 서류 결과가 입력된(보류 포함) 지원서 수 */
+    /** 해당 회차에서 서류 결과가 입력된 지원서 수 */
     @Query("select count(r) from Result r where r.application.roundPart.round = :round and r.documentResult is not null")
     long countDocumentResultEntered(@Param("round") Round round);
 
@@ -47,7 +47,7 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
             + "and r.fixedInterviewDate is not null and r.fixedInterviewSpot is not null")
     long countInterviewScheduleEntered(@Param("round") Round round, @Param("documentResult") ApplicationResult documentResult);
 
-    /** 해당 회차에서 서류 결과가 documentResult이고 면접(최종) 결과가 입력된(보류 포함) 지원서 수 */
+    /** 해당 회차에서 서류 결과가 documentResult이고 면접(최종) 결과가 입력된 지원서 수 */
     @Query("select count(r) from Result r where r.application.roundPart.round = :round and r.documentResult = :documentResult "
             + "and r.finalResult is not null")
     long countFinalResultEntered(@Param("round") Round round, @Param("documentResult") ApplicationResult documentResult);

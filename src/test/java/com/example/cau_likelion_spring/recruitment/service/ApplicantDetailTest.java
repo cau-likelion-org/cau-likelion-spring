@@ -104,7 +104,7 @@ class ApplicantDetailTest {
         Application application = Application.builder()
                 .applicant(applicant).roundPart(backend).studentNumber("20241234").department("소프트웨어학부")
                 .grade(Grade.SECOND).semester(2).enrollment(EnrollmentStatus.ENROLLED)
-                .source(ApplicationSource.INSTAGRAM).capInfo(CAPTURE_KEY)
+                .source(ApplicationSource.INSTAGRAM).capInfo(CAPTURE_KEY).capInfoSize(245_760L)
                 .submitAt(LocalDateTime.of(2027, 3, 5, 14, 30))
                 .build();
         // 리크루팅 파일 키(포탈 캡처, 파일 문항 답변)는 10분짜리 열람 주소로 바꿔서 내려준다
@@ -138,7 +138,8 @@ class ApplicantDetailTest {
         given(interviewAnswerRepository.findAllByApplication(application)).willReturn(List.of(
                 answer(longText, application, "열심히 하겠습니다."),
                 answer(multiple, application, "23,21"),
-                answer(file, application, PORTFOLIO_KEY)));
+                InterviewAnswer.builder().interviewQuestion(file).application(application)
+                        .answer(PORTFOLIO_KEY).fileSize(1_048_576L).build()));
 
         ApplicantDetailResponse response = service.getApplicantDetail(7L, null);
 
@@ -151,6 +152,7 @@ class ApplicantDetailTest {
         assertThat(response.part()).isEqualTo("백엔드");
         assertThat(response.capInfo()).isEqualTo(CAPTURE_VIEW_URL);
         assertThat(response.capInfoFileName()).isEqualTo("포탈캡처.png");
+        assertThat(response.capInfoSize()).isEqualTo(245_760L);
 
         assertThat(response.interviewTimes()).extracting(InterviewTimesByDateResponse::getDate)
                 .containsExactly(LocalDate.of(2027, 3, 14), LocalDate.of(2027, 3, 15));
@@ -172,6 +174,10 @@ class ApplicantDetailTest {
         assertThat(response.answers().get(3).answer()).isEqualTo(PORTFOLIO_VIEW_URL);
         assertThat(response.answers().get(3).fileName()).isEqualTo("홍길동_포트폴리오.pdf");
         assertThat(response.answers().get(0).fileName()).isNull();
+        // 파일 크기는 제출 때 저장한 값. 파일 문항이 아니거나 답하지 않았으면 null
+        assertThat(response.answers().get(3).fileSize()).isEqualTo(1_048_576L);
+        assertThat(response.answers()).extracting(ApplicantDetailResponse.AnswerDetail::fileSize)
+                .containsExactly(null, null, null, 1_048_576L);
     }
 
     @Test
@@ -189,6 +195,8 @@ class ApplicantDetailTest {
 
         assertThat(response.capInfo()).isEqualTo(LEGACY_URL);
         assertThat(response.capInfoFileName()).isNull();
+        // 크기를 저장하기 전에 제출된 지원서는 크기가 없다
+        assertThat(response.capInfoSize()).isNull();
     }
 
     @Test

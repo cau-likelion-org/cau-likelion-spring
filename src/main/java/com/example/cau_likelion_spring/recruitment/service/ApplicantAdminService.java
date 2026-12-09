@@ -94,6 +94,7 @@ public class ApplicantAdminService {
                 application.getRoundPart().getPart(),
                 toViewUrl(application.getCapInfo()),
                 recruitmentFileStorage.fileNameOf(application.getCapInfo()),
+                application.getCapInfoSize(),
                 findInterviewTimes(applicant, round),
                 findAnswers(application));
     }
@@ -169,19 +170,20 @@ public class ApplicantAdminService {
      * 객관식 답변은 고른 보기 id를 쉼표로 이어 저장하므로(AnswerValidator) 보기 내용으로 풀어서 내려준다.
      */
     private List<ApplicantDetailResponse.AnswerDetail> findAnswers(Application application) {
-        Map<Long, String> answerByQuestionId = interviewAnswerRepository.findAllByApplication(application).stream()
+        Map<Long, InterviewAnswer> answerByQuestionId = interviewAnswerRepository.findAllByApplication(application).stream()
                 .filter(answer -> answer.getInterviewQuestion() != null)
                 .collect(Collectors.toMap(answer -> answer.getInterviewQuestion().getId(),
-                        InterviewAnswer::getAnswer, (first, second) -> first));
+                        Function.identity(), (first, second) -> first));
 
         return partQuestionLoader.load(application.getRoundPart()).stream()
                 .map(partQuestion -> {
-                    String answer = answerByQuestionId.get(partQuestion.question().getId());
+                    InterviewAnswer saved = answerByQuestionId.get(partQuestion.question().getId());
+                    String answer = saved == null ? null : saved.getAnswer();
                     if (partQuestion.isChoice()) {
                         return new ApplicantDetailResponse.AnswerDetail(
                                 partQuestion.question().getId(), partQuestion.type(),
                                 partQuestion.option().getQuestion(), partQuestion.option().getDetail(),
-                                partQuestion.isRequired(), null, null,
+                                partQuestion.isRequired(), null, null, null,
                                 toSelectedOptions(answer, partQuestion.choices()));
                     }
                     boolean file = partQuestion.type() == QuestionType.FILE;
@@ -191,6 +193,7 @@ public class ApplicantAdminService {
                             partQuestion.isRequired(),
                             file ? toViewUrl(answer) : answer,
                             file ? recruitmentFileStorage.fileNameOf(answer) : null,
+                            file && saved != null ? saved.getFileSize() : null,
                             List.of());
                 })
                 .toList();

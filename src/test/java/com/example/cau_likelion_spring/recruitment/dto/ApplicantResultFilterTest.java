@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.example.cau_likelion_spring.recruitment.domain.ApplicationResult.FAIL;
-import static com.example.cau_likelion_spring.recruitment.domain.ApplicationResult.HOLD;
 import static com.example.cau_likelion_spring.recruitment.domain.ApplicationResult.PASS;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.DOCUMENT_FAIL;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.DOCUMENT_PASS;
@@ -38,13 +37,7 @@ class ApplicantResultFilterTest {
     }
 
     @Test
-    void 서류_합격_후_면접_보류면_서류_합격만() {
-        assertThat(matching(PASS, HOLD)).containsExactly(DOCUMENT_PASS);
-    }
-
-    @Test
-    void 서류_보류나_미입력은_어디에도_해당하지_않는다() {
-        assertThat(matching(HOLD, null)).isEmpty();
+    void 서류_미입력은_어디에도_해당하지_않는다() {
         assertThat(matching(null, null)).isEmpty();
     }
 

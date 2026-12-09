@@ -34,9 +34,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URL;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -107,12 +109,15 @@ public class ApplicationService {
         Round round = context.round();
 
         // ② 파일: 전부 확인한 뒤에 복사 (하나라도 잘못되면 아무것도 복사하지 않음). DB 커넥션 없이 S3만 사용
+        //    확인하면서 받은 실제 크기는 지원서·답변에 함께 저장한다 (상세 조회 때 S3를 다시 부르지 않도록)
         String tmpDirectory = recruitmentFileStorage.tmpDirectory(round.getId(), applicant.getId());
         String captureKey = request.getCapInfo().trim();
-        checkUploadedFile(RecruitmentFileType.CAPTURE, captureKey, tmpDirectory);
+        long captureSize = checkUploadedFile(RecruitmentFileType.CAPTURE, captureKey, tmpDirectory);
+        Map<Long, Long> fileSizeByQuestionId = new HashMap<>();
         context.answers().stream()
                 .filter(answer -> answer.type() == QuestionType.FILE)
-                .forEach(answer -> checkUploadedFile(RecruitmentFileType.PORTFOLIO, answer.value(), tmpDirectory));
+                .forEach(answer -> fileSizeByQuestionId.put(answer.question().getId(),
+                        checkUploadedFile(RecruitmentFileType.PORTFOLIO, answer.value(), tmpDirectory)));
 
         String finalCaptureKey = moveToFinal(captureKey);
         List<AnswerValidator.ValidatedAnswer> answers = context.answers().stream()
@@ -123,7 +128,7 @@ public class ApplicationService {
 
         // ③ 저장 (쓰기 트랜잭션, 끝나면 커넥션 반납)
         return transactionTemplate.execute(status -> save(applicant, round, context.roundPart(),
-                context.interviewTimes(), answers, finalCaptureKey, request, now));
+                context.interviewTimes(), answers, fileSizeByQuestionId, finalCaptureKey, captureSize, request, now));
     }
 
     /** ① 제출 검증. 저장에 필요한 엔티티를 미리 읽어 묶어 둔다 (③에서 다시 조회하지 않도록) */
@@ -165,8 +170,9 @@ public class ApplicationService {
      * - 이번 회차·본인의 임시 폴더 파일인지, 발급 API가 만든 형식({랜덤}/{원본 파일명})인지 (남의 파일·엉뚱한 경로 차단)
      * - 확장자가 종류별 규칙에 맞는지
      * - S3에 실제로 올라갔는지, 실제 크기·형식이 규칙 안인지 (출입증으로는 크기를 강제할 수 없어서 여기서 확인)
+     * 확인을 통과하면 S3에 올라간 실제 크기(바이트)를 돌려준다.
      */
-    private void checkUploadedFile(RecruitmentFileType type, String key, String tmpDirectory) {
+    private long checkUploadedFile(RecruitmentFileType type, String key, String tmpDirectory) {
         if (!key.startsWith(tmpDirectory) || key.contains("..")
                 || !TMP_FILE_PATH.matcher(key.substring(tmpDirectory.length())).matches()) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
@@ -184,6 +190,7 @@ public class ApplicationService {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_FILE,
                     type.getLabel() + " 파일의 형식이나 크기가 올바르지 않습니다.");
         }
+        return info.size();
     }
 
     /** 임시 폴더 → 정식 폴더로 복사하고 정식 키를 돌려준다 (임시 파일은 수명 주기 규칙으로 자동 삭제) */
@@ -196,7 +203,9 @@ public class ApplicationService {
     private ApplicationSubmitResponse save(Applicant applicant, Round round, RoundPart roundPart,
                                            List<InterviewTime> interviewTimes,
                                            List<AnswerValidator.ValidatedAnswer> answers,
-                                           String captureKey, ApplicationRequest request, LocalDateTime now) {
+                                           Map<Long, Long> fileSizeByQuestionId,
+                                           String captureKey, long captureSize,
+                                           ApplicationRequest request, LocalDateTime now) {
         Application application = applicationRepository.save(Application.builder()
                 .applicant(applicant)
                 .roundPart(roundPart)
@@ -206,6 +215,7 @@ public class ApplicationService {
                 .semester(request.getSemester())
                 .enrollment(request.getEnrollment())
                 .capInfo(captureKey)
+                .capInfoSize(captureSize)
                 .source(request.getSource())
                 .submitAt(now)
                 .build());
@@ -225,6 +235,9 @@ public class ApplicationService {
                         .application(application)
                         .applicant(applicant)
                         .answer(answer.value())
+                        .fileSize(answer.type() == QuestionType.FILE
+                                ? fileSizeByQuestionId.get(answer.question().getId())
+                                : null)
                         .build())
                 .toList());
 

@@ -54,6 +54,9 @@ public class Application extends BaseTimeEntity {
      */
     private String capInfo;
 
+    /** 포탈 캡처 파일 크기 (바이트, 제출 때 S3에서 확인한 값). 크기 저장 전에 제출된 지원서면 null */
+    private Long capInfoSize;
+
     @Enumerated(EnumType.STRING)
     private ApplicationSource source;
 
@@ -62,7 +65,7 @@ public class Application extends BaseTimeEntity {
     @Builder
     public Application(Applicant applicant, RoundPart roundPart, String studentNumber, String department,
                        Grade grade, Integer semester, EnrollmentStatus enrollment, String capInfo,
-                       ApplicationSource source, LocalDateTime submitAt) {
+                       Long capInfoSize, ApplicationSource source, LocalDateTime submitAt) {
         this.applicant = applicant;
         this.roundPart = roundPart;
         this.studentNumber = studentNumber;
@@ -71,6 +74,7 @@ public class Application extends BaseTimeEntity {
         this.semester = semester;
         this.enrollment = enrollment;
         this.capInfo = capInfo;
+        this.capInfoSize = capInfoSize;
         this.source = source;
         this.submitAt = submitAt;
     }

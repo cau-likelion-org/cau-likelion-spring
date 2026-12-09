@@ -63,6 +63,9 @@ public record ApplicantDetailResponse(
         @Schema(description = "포탈 내정보수정 캡처 원본 파일명 (저장할 때도 이 이름으로 저장됨). 알 수 없으면 null", example = "포탈캡처.png")
         String capInfoFileName,
 
+        @Schema(description = "포탈 내정보수정 캡처 파일 크기 (바이트). 크기를 저장하기 전에 제출된 지원서면 null", example = "245760")
+        Long capInfoSize,
+
         @Schema(description = "지원자가 고른 면접 가능 시간 (날짜별 묶음, 일시 오름차순)")
         List<InterviewTimesByDateResponse> interviewTimes,
 
@@ -92,6 +95,9 @@ public record ApplicantDetailResponse(
 
             @Schema(description = "파일 문항의 원본 파일명 (저장할 때도 이 이름으로 저장됨). 파일 문항이 아니거나 알 수 없으면 null", example = "홍길동_포트폴리오.pdf")
             String fileName,
+
+            @Schema(description = "파일 문항의 파일 크기 (바이트). 파일 문항이 아니거나, 답하지 않았거나, 크기를 저장하기 전에 제출된 답변이면 null", example = "1048576")
+            Long fileSize,
 
             @Schema(description = "객관식에서 고른 보기. 객관식이 아니거나 답하지 않았으면 빈 배열")
             List<SelectedOption> selectedOptions

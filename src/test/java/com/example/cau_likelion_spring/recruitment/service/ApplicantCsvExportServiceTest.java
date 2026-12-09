@@ -104,7 +104,7 @@ class ApplicantCsvExportServiceTest {
 
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantAdminService.getApplicants(any(), any())).willReturn(List.of(
-                summary(kim, kimApplication, ApplicantSubmitStatus.SUBMITTED, ApplicationResult.PASS, ApplicationResult.HOLD),
+                summary(kim, kimApplication, ApplicantSubmitStatus.SUBMITTED, ApplicationResult.PASS, ApplicationResult.FAIL),
                 summary(lee, leeApplication, ApplicantSubmitStatus.LATE_SUBMITTED, null, null),
                 new ApplicantSummaryResponse(3L, null, writing.getName(), null, null, null, null,
                         writing.getEmail(), writing.getPhone(), ApplicantSubmitStatus.IN_PROGRESS, null, null, null)));
@@ -121,7 +121,7 @@ class ApplicantCsvExportServiceTest {
                 answer(frontendMotivation, leeApplication, "프론트 동기")));
         given(resultRepository.findAllByApplicationIn(anyList())).willReturn(List.of(Result.builder()
                 .application(kimApplication).applicant(kim)
-                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.HOLD)
+                .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.FAIL)
                 .fixedInterviewDate(LocalDateTime.of(2027, 3, 14, 10, 15)).fixedInterviewSpot("310관 101호")
                 .build()));
         // 김멋사가 고른 시간: 저장 순서와 상관없이 일시 순, 마지막 칸은 하루 종료 시각(18시)에서 끊김
@@ -149,7 +149,7 @@ class ApplicantCsvExportServiceTest {
         assertThat(kimRow.subList(0, 18)).containsExactly(
                 "김멋사", "01011112222", "kim@cau.ac.kr", "20240001", "소프트웨어학부", "2학년", "3", "재학", "인스타그램",
                 "백엔드", "https://bucket/cap.png", "2027-03-05 14:30", "정상 제출",
-                "2027-03-14 10:00-13:00, 2027-03-15 16:00-18:00", "2027-03-14 10:15", "310관 101호", "합격", "보류");
+                "2027-03-14 10:00-13:00, 2027-03-15 16:00-18:00", "2027-03-14 10:15", "310관 101호", "합격", "불합격");
         // 장문의 쉼표·따옴표·줄바꿈 보존, 객관식은 보기 내용으로, 다른 파트 문항은 빈칸
         assertThat(kimRow.subList(18, 21)).containsExactly(
                 "열심히, \"정말\" 하겠습니다.\n감사합니다.", "Docker, Spring", "");

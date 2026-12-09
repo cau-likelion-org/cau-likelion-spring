@@ -18,7 +18,7 @@ public record DocumentResultRequest(
         @NotEmpty
         List<@NotNull Long> applicationIds,
 
-        @Schema(description = "서류 결과 (PASS: 합격, FAIL: 불합격, HOLD: 보류 - 회장단 내부 표시용)", example = "PASS")
+        @Schema(description = "서류 결과 (PASS: 합격, FAIL: 불합격)", example = "PASS")
         @NotNull
         ApplicationResult result
 ) {

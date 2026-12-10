@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
+import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -31,6 +32,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class RecruitmentEmailSenderService {
 
+    private static final String SENDER_NAME = "LIKELION CAU";
     private static final long POLLING_INTERVAL_MILLIS = 60_000L;
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s<>\"]+");
 
@@ -74,18 +76,18 @@ public class RecruitmentEmailSenderService {
         try {
             javaMailSender.send(buildMessage(emailSentLog.getRecipientEmail(), emailSentLog));
             emailSentLog.markSent(EmailSentStatus.SUCCESS);
-        } catch (MailException | MessagingException e) {
+        } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             log.error("모집 알림 이메일 발송 실패. emailSentLogId={}, recipientEmail={}",
                     emailSentLog.getId(), emailSentLog.getRecipientEmail(), e);
             emailSentLog.markSent(EmailSentStatus.FAILED);
         }
     }
 
-    private MimeMessage buildMessage(String to, EmailSentLog emailSentLog) throws MessagingException {
+    private MimeMessage buildMessage(String to, EmailSentLog emailSentLog) throws MessagingException, UnsupportedEncodingException {
         RecruitmentText text = emailSentLog.getRecruitmentText();
         MimeMessage mimeMessage = javaMailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
-        helper.setFrom(fromAddress);
+        helper.setFrom(fromAddress, SENDER_NAME);
         helper.setTo(to);
         helper.setSubject(text.getTitle());
         helper.setText(toHtml(text.getContent()), true);

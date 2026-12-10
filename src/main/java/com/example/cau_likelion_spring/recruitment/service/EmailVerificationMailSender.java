@@ -12,6 +12,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
+import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 
 /** 인증번호 메일을 작성해 발송한다 */
@@ -20,6 +21,7 @@ import java.time.Duration;
 @RequiredArgsConstructor
 public class EmailVerificationMailSender {
 
+    private static final String SENDER_NAME = "LIKELION CAU";
     private static final String SUBJECT = "[멋쟁이사자처럼 중앙대학교] 지원서 작성 인증번호 안내";
 
     private final JavaMailSender javaMailSender;
@@ -31,7 +33,7 @@ public class EmailVerificationMailSender {
         try {
             MimeMessage mimeMessage = javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
-            helper.setFrom(fromAddress);
+            helper.setFrom(fromAddress, SENDER_NAME);
             helper.setTo(to);
             helper.setSubject(SUBJECT);
             helper.setText("안녕하세요, 멋쟁이사자처럼 중앙대학교입니다.\n" +
@@ -46,7 +48,7 @@ public class EmailVerificationMailSender {
                     "\n" +
                     "멋쟁이사자처럼 중앙대학교 드림");
             javaMailSender.send(mimeMessage);
-        } catch (MailException | MessagingException e) {
+        } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             log.error("인증번호 이메일 발송 실패. recipientEmail={}", to, e);
             throw new CustomException(ErrorCode.RECRUITMENT_EMAIL_SEND_FAILED);
         }

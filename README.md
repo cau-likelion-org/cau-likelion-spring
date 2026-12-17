@@ -155,7 +155,7 @@ com.example.cau_likelion_spring
 
 ## 배포 환경 참고사항
 
-- 배포 대상 인스턴스는 AWS EC2 t3.micro(메모리 1GB)로, JVM 힙(`-Xmx400m`, `Dockerfile`)과 컨테이너 메모리 한도(`mem_limit: 700m`, `docker-compose.prod.yml`)를 명시적으로 제한해 nginx/OS가 쓸 메모리를 보호하고 있습니다.
+- 배포 대상 인스턴스는 AWS EC2 t3.micro(메모리 1GB)로, JVM 힙(`-Xmx300m`, `Dockerfile`)과 컨테이너 메모리 한도(`mem_limit: 700m`, `docker-compose.prod.yml`)를 명시적으로 제한해 nginx/OS가 쓸 메모리를 보호하고 있습니다.
 - EC2에 1GB 스왑을 추가로 구성해 메모리 부족 상황에서도 프로세스가 즉시 강제 종료되지 않도록 안전망을 두었습니다 (레포지토리 외부 설정, `/etc/fstab` 참고).
 - nginx `client_max_body_size`도 Spring의 `multipart` 설정(현재 22MB)보다 크거나 같게 맞춰야 합니다.
 

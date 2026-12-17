@@ -14,12 +14,19 @@ import java.time.LocalDateTime;
  * "application"은 의미가 너무 일반적이고(스프링 Application 클래스 등과 헷갈림)
  * 다른 도메인 테이블과 겹칠 수 있어, recruitment_ 접두어를 붙인 테이블명을 명시한다.
  * 회차는 roundPart.round로 찾는다.
+ *
+ * 지원자 계정은 회차마다 따로 생기므로, applicant_id 유니크로 "회차당 지원자 한 명에 지원서 하나"를 DB에서 보장한다.
+ * (같은 지원자가 제출을 거의 동시에 두 번 보내 조회 검사를 둘 다 통과해도 두 번째 저장은 여기서 막힘, ApplicationService.submit)
  */
 @Entity
-@Table(name = "recruitment_application")
+@Table(name = "recruitment_application",
+        uniqueConstraints = @UniqueConstraint(name = Application.UK_APPLICANT, columnNames = "applicant_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Application extends BaseTimeEntity {
+
+    /** applicant_id 유니크 제약 이름 (중복 저장 에러를 구분할 때 사용) */
+    public static final String UK_APPLICANT = "uk_application_applicant";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

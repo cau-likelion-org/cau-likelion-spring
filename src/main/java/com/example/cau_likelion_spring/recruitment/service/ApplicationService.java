@@ -27,6 +27,7 @@ import com.example.cau_likelion_spring.recruitment.repository.InterviewAnswerRep
 import com.example.cau_likelion_spring.recruitment.repository.InterviewTimeRepository;
 import com.example.cau_likelion_spring.recruitment.repository.RoundPartRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,7 +87,8 @@ public class ApplicationService {
     /**
      * 지원서를 제출한다 (7.4.1~7.4.3). 1단계 정보, 면접 가능 시간, 2단계 답변을 저장한다.
      * 지각 여부는 저장하지 않고 제출 일시와 마감 시각으로 계산한다.
-     * 학번 중복은 DB 유니크 없이 조회로 막으므로, 거의 동시에 들어온 같은 학번은 둘 다 저장될 수 있다.
+     * 같은 지원자의 중복 제출은 조회로 먼저 막고, 거의 동시에 들어온 두 번째 요청은 DB 유니크(applicant_id)로 막는다.
+     * 학번 중복은 DB 유니크 없이 조회로만 막으므로(지원서에 회차 칸이 없음), 거의 동시에 들어온 같은 학번은 둘 다 저장될 수 있다.
      *
      * 처리 순서 (S3를 기다리는 동안 DB 커넥션을 쥐고 있지 않도록, DB를 쓰는 구간만 각각 짧은 트랜잭션으로 감싼다)
      * ① 검증 (기간, 파트, 면접 시간, 중복, 답변)      ─ 읽기 전용 트랜잭션 → 끝나면 커넥션 반납
@@ -127,8 +129,23 @@ public class ApplicationService {
                 .toList();
 
         // ③ 저장 (쓰기 트랜잭션, 끝나면 커넥션 반납)
-        return transactionTemplate.execute(status -> save(applicant, round, context.roundPart(),
-                context.interviewTimes(), answers, fileSizeByQuestionId, finalCaptureKey, captureSize, request, now));
+        try {
+            return transactionTemplate.execute(status -> save(applicant, round, context.roundPart(),
+                    context.interviewTimes(), answers, fileSizeByQuestionId, finalCaptureKey, captureSize, request, now));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 지원자가 거의 동시에 두 번 제출하면 ①의 조회는 둘 다 통과하고, 늦게 저장한 쪽이 applicant_id 유니크에 걸린다.
+            // ②에서 복사한 파일은 먼저 저장된 지원서와 같은 경로(같은 임시 파일에서 복사)라 지우면 안 된다.
+            if (isDuplicateApplicant(e)) {
+                throw new CustomException(ErrorCode.RECRUITMENT_ALREADY_APPLIED);
+            }
+            throw e;
+        }
+    }
+
+    /** applicant_id 유니크(Application.UK_APPLICANT) 위반인지. 다른 제약 위반(길이 초과 등)은 그대로 던진다 */
+    private static boolean isDuplicateApplicant(DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.contains(Application.UK_APPLICANT);
     }
 
     /** ① 제출 검증. 저장에 필요한 엔티티를 미리 읽어 묶어 둔다 (③에서 다시 조회하지 않도록) */

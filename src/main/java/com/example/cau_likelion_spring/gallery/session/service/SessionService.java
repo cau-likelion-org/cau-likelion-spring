@@ -12,10 +12,13 @@ import com.example.cau_likelion_spring.gallery.session.dto.SessionUpdateRequestD
 import com.example.cau_likelion_spring.gallery.session.repository.SessionImageRepository;
 import com.example.cau_likelion_spring.gallery.session.repository.SessionRepository;
 
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,24 +81,20 @@ public class SessionService {
     }
 
     @Transactional(readOnly = true)
-    public List<SessionListResponseDto> getSessionList(String partName, Integer generationNumber) {
-        List<Session> sessions;
+    public PageResponse<SessionListResponseDto> getSessionList(String partName, Integer generationNumber, Pageable pageable) {
+        Page<Session> sessions;
 
         if (partName != null && generationNumber != null) {
-            sessions = sessionRepository.findByPart_NameAndPart_Generation_NumberOrderBySessionDateDescPart_NameAsc(partName, generationNumber);
+            sessions = sessionRepository.findByPart_NameAndPart_Generation_NumberOrderBySessionDateDescPart_NameAsc(partName, generationNumber, pageable);
         } else if (partName != null) {
-            sessions = sessionRepository.findByPart_NameOrderByPart_Generation_NumberDescSessionDateDescPart_NameAsc(partName);
+            sessions = sessionRepository.findByPart_NameOrderByPart_Generation_NumberDescSessionDateDescPart_NameAsc(partName, pageable);
         } else if (generationNumber != null) {
-            sessions = sessionRepository.findByPart_Generation_NumberOrderBySessionDateDescPart_NameAsc(generationNumber);
+            sessions = sessionRepository.findByPart_Generation_NumberOrderBySessionDateDescPart_NameAsc(generationNumber, pageable);
         } else {
-            sessions = sessionRepository.findAllByOrderByPart_Generation_NumberDescSessionDateDescPart_NameAsc();
+            sessions = sessionRepository.findAllByOrderByPart_Generation_NumberDescSessionDateDescPart_NameAsc(pageable);
         }
 
-        List<SessionListResponseDto> sessionListResponseDtos = new ArrayList<>();
-        for (Session session : sessions) {
-            sessionListResponseDtos.add(SessionListResponseDto.from(session));
-        }
-        return sessionListResponseDtos;
+        return PageResponse.from(sessions, SessionListResponseDto::from);
     }
 
     @Transactional

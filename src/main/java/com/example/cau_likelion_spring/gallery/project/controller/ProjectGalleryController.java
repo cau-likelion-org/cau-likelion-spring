@@ -5,6 +5,8 @@ import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryDetailR
 import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryListResponse;
 import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryUpdateRequest;
 import com.example.cau_likelion_spring.gallery.project.service.ProjectGalleryService;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import com.example.cau_likelion_spring.project.domain.ProjectCategory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,8 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @Tag(name = "Project (갤러리 - 프로젝트)", description = "갤러리 '프로젝트' 게시물 조회/등록/수정/삭제 API")
 @RestController
 @RequestMapping("/api/gallery/projects")
@@ -26,12 +26,14 @@ public class ProjectGalleryController {
     private final ProjectGalleryService projectGalleryService;
 
     @Operation(summary = "프로젝트 게시물 목록 조회", description = "기수 번호 / 프로젝트 구분으로 필터링할 수 있습니다. "
-            + "정렬 기준은 기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순입니다 (기수로 필터링된 경우 해당 기준은 정렬에서 제외).")
+            + "정렬 기준은 기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순입니다 (기수로 필터링된 경우 해당 기준은 정렬에서 제외). 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 32개).")
     @GetMapping
-    public ResponseEntity<List<ProjectGalleryListResponse>> getList(
+    public ResponseEntity<PageResponse<ProjectGalleryListResponse>> getList(
             @Parameter(description = "기수 번호 (예: 13)") @RequestParam(required = false) Integer generationNumber,
-            @Parameter(description = "프로젝트 구분") @RequestParam(required = false) ProjectCategory category) {
-        return ResponseEntity.ok(projectGalleryService.getList(generationNumber, category));
+            @Parameter(description = "프로젝트 구분") @RequestParam(required = false) ProjectCategory category,
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "32") int size) {
+        return ResponseEntity.ok(projectGalleryService.getList(generationNumber, category, PageRequests.of(page, size)));
     }
 
     @Operation(summary = "프로젝트 게시물 상세 조회", description = "게시물 ID로 프로젝트 게시물 상세 정보를 조회합니다.")

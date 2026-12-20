@@ -49,7 +49,7 @@ public class RecruitmentSubscriber {
             joinColumns = @JoinColumn(name = "subscriber_id"),
             inverseJoinColumns = @JoinColumn(name = "part_id")
     )
-    @OnDelete(action = OnDeleteAction.CASCADE) // 구독자 삭제(매년 3월 1일 초기화의 deleteAllInBatch 포함) 시 매핑 row도 같이 삭제되어야 FK 위반이 안 남
+    @OnDelete(action = OnDeleteAction.CASCADE) // 구독자 삭제(최종 결과 발표일 이후 일괄 삭제 포함) 시 매핑 row도 같이 삭제되어야 FK 위반이 안 남
     private List<Part> interestParts = new ArrayList<>();
 
     @CreatedDate

@@ -1,5 +1,6 @@
 package com.example.cau_likelion_spring.notification.service;
 
+import com.example.cau_likelion_spring.global.mail.MailMessageFactory;
 import com.example.cau_likelion_spring.notification.domain.EmailSentLog;
 import com.example.cau_likelion_spring.notification.domain.EmailSentStatus;
 import com.example.cau_likelion_spring.notification.domain.RecruitmentSendStatus;
@@ -9,7 +10,6 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
-import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -32,15 +31,12 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class RecruitmentEmailSenderService {
 
-    private static final String SENDER_NAME = "LIKELION CAU";
     private static final long POLLING_INTERVAL_MILLIS = 60_000L;
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s<>\"]+");
 
     private final JavaMailSender javaMailSender;
     private final EmailSentLogRepository emailSentLogRepository;
-
-    @Value("${spring.mail.username}")
-    private String fromAddress;
+    private final MailMessageFactory mailMessageFactory;
 
     @Scheduled(fixedDelay = POLLING_INTERVAL_MILLIS)
     @Transactional
@@ -76,22 +72,20 @@ public class RecruitmentEmailSenderService {
         try {
             javaMailSender.send(buildMessage(emailSentLog.getRecipientEmail(), emailSentLog));
             emailSentLog.markSent(EmailSentStatus.SUCCESS);
-        } catch (MailException | MessagingException | UnsupportedEncodingException e) {
+        } catch (MailException | MessagingException e) {
             log.error("모집 알림 이메일 발송 실패. emailSentLogId={}, recipientEmail={}",
                     emailSentLog.getId(), emailSentLog.getRecipientEmail(), e);
             emailSentLog.markSent(EmailSentStatus.FAILED);
         }
     }
 
-    private MimeMessage buildMessage(String to, EmailSentLog emailSentLog) throws MessagingException, UnsupportedEncodingException {
+    private MimeMessage buildMessage(String to, EmailSentLog emailSentLog) throws MessagingException {
         RecruitmentText text = emailSentLog.getRecruitmentText();
-        MimeMessage mimeMessage = javaMailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
-        helper.setFrom(fromAddress, SENDER_NAME);
+        MimeMessageHelper helper = mailMessageFactory.create(false);
         helper.setTo(to);
         helper.setSubject(text.getTitle());
         helper.setText(toHtml(text.getContent()), true);
-        return mimeMessage;
+        return helper.getMimeMessage();
     }
 
     /**

@@ -147,7 +147,7 @@ class ApplicantCsvExportServiceTest {
 
         List<String> kimRow = csv.get(1);
         assertThat(kimRow.subList(0, 18)).containsExactly(
-                "김멋사", "01011112222", "kim@cau.ac.kr", "20240001", "소프트웨어학부", "2학년", "3", "재학", "인스타그램",
+                "김멋사", "010-1111-2222", "kim@cau.ac.kr", "20240001", "소프트웨어학부", "2학년", "3", "재학", "인스타그램",
                 "백엔드", "https://bucket/cap.png", "2027-03-05 14:30", "정상 제출",
                 "2027-03-14 10:00-13:00, 2027-03-15 16:00-18:00", "2027-03-14 10:15", "310관 101호", "합격", "불합격");
         // 장문의 쉼표·따옴표·줄바꿈 보존, 객관식은 보기 내용으로, 다른 파트 문항은 빈칸
@@ -200,6 +200,14 @@ class ApplicantCsvExportServiceTest {
         RoundPart roundPart = RoundPart.builder().round(round).part(name).headCount(10).build();
         ReflectionTestUtils.setField(roundPart, "id", id);
         return roundPart;
+    }
+
+    @Test
+    void 전화번호는_엑셀에서_앞자리_0이_빠지지_않게_하이픈을_넣는다() {
+        assertThat(ApplicantCsvExportService.formatPhone("01012345678")).isEqualTo("010-1234-5678");
+        assertThat(ApplicantCsvExportService.formatPhone("0111234567")).isEqualTo("011-123-4567");
+        assertThat(ApplicantCsvExportService.formatPhone("010-1234-5678")).isEqualTo("010-1234-5678");
+        assertThat(ApplicantCsvExportService.formatPhone(null)).isNull();
     }
 
     private Applicant applicant(Long id, String name, String phone, String email) {

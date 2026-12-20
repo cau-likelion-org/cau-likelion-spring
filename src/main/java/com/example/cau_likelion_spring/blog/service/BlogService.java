@@ -6,18 +6,21 @@ import com.example.cau_likelion_spring.blog.dto.BlogRequest;
 import com.example.cau_likelion_spring.blog.dto.BlogResponse;
 import com.example.cau_likelion_spring.blog.dto.BlogScrapingResponse;
 import com.example.cau_likelion_spring.blog.repository.BlogRepository;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -47,28 +50,27 @@ public class BlogService {
         return BlogResponse.of(blog);
     }
 
-    public List<BlogResponse> getAll(Long generationId, BlogCategory category) {
+    public PageResponse<BlogResponse> getAll(Long generationId, BlogCategory category, Pageable pageable) {
         // 원문 작성일 최신순. 스크래핑으로 작성일을 못 찾은 글(null)은 목록 맨 뒤로,
         // 같은 작성일끼리는 제목 가나다순, 제목까지 같으면 업로드일(createdAt) 최신순으로 보조 정렬한다.
         Sort sort = Sort.by(
                 Sort.Order.desc("publishedDate").nullsLast(),
                 Sort.Order.asc("title"),
                 Sort.Order.desc("createdAt"));
+        Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
 
-        List<Blog> blogs;
+        Page<Blog> blogs;
         if (generationId != null && category != null) {
-            blogs = blogRepository.findByGeneration_IdAndCategory(generationId, category, sort);
+            blogs = blogRepository.findByGeneration_IdAndCategory(generationId, category, sortedPageable);
         } else if (generationId != null) {
-            blogs = blogRepository.findByGeneration_Id(generationId, sort);
+            blogs = blogRepository.findByGeneration_Id(generationId, sortedPageable);
         } else if (category != null) {
-            blogs = blogRepository.findByCategory(category, sort);
+            blogs = blogRepository.findByCategory(category, sortedPageable);
         } else {
-            blogs = blogRepository.findAll(sort);
+            blogs = blogRepository.findAll(sortedPageable);
         }
 
-        return blogs.stream()
-                .map(BlogResponse::of)
-                .toList();
+        return PageResponse.from(blogs, BlogResponse::of);
     }
 
     public BlogResponse getById(Long id) {

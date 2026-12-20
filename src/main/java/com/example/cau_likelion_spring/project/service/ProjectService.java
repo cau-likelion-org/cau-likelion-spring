@@ -1,6 +1,7 @@
 package com.example.cau_likelion_spring.project.service;
 
 import com.example.cau_likelion_spring.organization.domain.Generation;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
@@ -17,6 +18,10 @@ import com.example.cau_likelion_spring.project.repository.ProjectMemberRepositor
 import com.example.cau_likelion_spring.project.repository.ProjectRepository;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,30 +66,32 @@ public class ProjectService {
         return toResponse(project);
     }
 
-    public List<ProjectResponse> getAll(Long generationId, ProjectCategory category) {
+    public PageResponse<ProjectResponse> getAll(Long generationId, ProjectCategory category, Pageable pageable) {
         // 1. 기수 내림차순 -> 2. 시작일 내림차순 -> 3. 이름(title) 오름차순
         Sort sort = Sort.by(
                 Sort.Order.desc("generation.number"),
                 Sort.Order.desc("startDate"),
                 Sort.Order.asc("title")
         );
+        Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
 
-        List<Project> projects;
+        Page<Project> projectPage;
         if (generationId != null && category != null) {
-            projects = projectRepository.findByGeneration_IdAndCategory(generationId, category, sort);
+            projectPage = projectRepository.findByGeneration_IdAndCategory(generationId, category, sortedPageable);
         } else if (generationId != null) {
-            projects = projectRepository.findByGeneration_Id(generationId, sort);
+            projectPage = projectRepository.findByGeneration_Id(generationId, sortedPageable);
         } else if (category != null) {
-            projects = projectRepository.findByCategory(category, sort);
+            projectPage = projectRepository.findByCategory(category, sortedPageable);
         } else {
-            projects = projectRepository.findAll(sort);
+            projectPage = projectRepository.findAll(sortedPageable);
         }
 
+        List<Project> projects = projectPage.getContent();
         if (projects.isEmpty()) {
-            return List.of();
+            return PageResponse.from(new PageImpl<ProjectResponse>(List.of(), sortedPageable, projectPage.getTotalElements()));
         }
 
-        // 목록 전체의 이미지·링크·멤버를 한 번씩 조회해서 프로젝트 id별로 묶음 (프로젝트마다 조회하는 N+1 방지)
+        // 이 페이지의 이미지·링크·멤버를 한 번씩 조회해서 프로젝트 id별로 묶음 (프로젝트마다 조회하는 N+1 방지)
         Map<Long, List<ProjectImage>> imagesByProjectId = projectImageRepository.findAllByProjectIn(projects).stream()
                 .collect(Collectors.groupingBy(image -> image.getProject().getId()));
         Map<Long, List<ProjectLink>> linksByProjectId = projectLinkRepository.findAllByProjectIn(projects).stream()
@@ -92,12 +99,10 @@ public class ProjectService {
         Map<Long, List<ProjectMember>> membersByProjectId = projectMemberRepository.findAllByProjectIn(projects).stream()
                 .collect(Collectors.groupingBy(member -> member.getProject().getId()));
 
-        return projects.stream()
-                .map(project -> ProjectResponse.of(project,
-                        imagesByProjectId.getOrDefault(project.getId(), List.of()),
-                        linksByProjectId.getOrDefault(project.getId(), List.of()),
-                        membersByProjectId.getOrDefault(project.getId(), List.of())))
-                .toList();
+        return PageResponse.from(projectPage, project -> ProjectResponse.of(project,
+                imagesByProjectId.getOrDefault(project.getId(), List.of()),
+                linksByProjectId.getOrDefault(project.getId(), List.of()),
+                membersByProjectId.getOrDefault(project.getId(), List.of())));
     }
 
     public ProjectResponse getById(Long id) {

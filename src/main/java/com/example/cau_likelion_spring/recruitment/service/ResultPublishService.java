@@ -35,9 +35,6 @@ import java.util.stream.Stream;
 @Transactional(readOnly = true)
 public class ResultPublishService {
 
-    /** 불합격자 보관 기간 (모집 종료일로부터). 결과 확인 종료일은 이 기간을 넘을 수 없다 */
-    private static final int REJECTED_RETENTION_MONTHS = 3;
-
     private final CurrentRoundFinder currentRoundFinder;
     private final ApplicationRepository applicationRepository;
     private final ResultRepository resultRepository;
@@ -195,8 +192,8 @@ public class ResultPublishService {
     }
 
     /**
-     * 서류 공개 < 최종 공개 < 결과 확인 종료 ≤ 모집 종료일 + 3개월.
-     * 모집 종료일은 우선 모집공고의 서류 모집 마감일(applyEndAt)로 본다.
+     * 서류 공개 < 최종 공개 < 결과 확인 종료 ≤ 모집 종료일(최종 공개) + 3개월.
+     * 불합격자 데이터는 모집 종료일 + 3개월에 파기되므로, 결과 확인 기간이 그보다 길 수 없다 (Round.isNonPassedRetentionExpired).
      */
     private void validateFinalSchedule(Round round, FinalPublishReserveRequest request) {
         LocalDateTime documentPublishAt = round.getResultPublication().getDocumentPublishAt();
@@ -208,15 +205,10 @@ public class ResultPublishService {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
                     "결과 확인 종료일은 최종 결과 공개 일시 이후여야 합니다.");
         }
-        LocalDateTime applyEndAt = round.getApplyPeriod().getEndAt();
-        if (applyEndAt == null) {
-            throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
-                    "모집공고의 서류 모집 마감일이 없어 결과 확인 기간을 검증할 수 없습니다. 모집공고 일정을 먼저 등록해주세요.");
-        }
-        LocalDateTime retentionEnd = applyEndAt.plusMonths(REJECTED_RETENTION_MONTHS);
+        LocalDateTime retentionEnd = request.publishAt().plusMonths(Round.NON_PASSED_RETENTION_MONTHS);
         if (request.resultCheckEndAt().isAfter(retentionEnd)) {
             throw new CustomException(ErrorCode.RECRUITMENT_INVALID_PUBLISH_SCHEDULE,
-                    "결과 확인 종료일은 불합격자 보관 기간(서류 모집 마감일로부터 " + REJECTED_RETENTION_MONTHS
+                    "결과 확인 종료일은 불합격자 보관 기간(최종 결과 공개 일시로부터 " + Round.NON_PASSED_RETENTION_MONTHS
                             + "개월, " + retentionEnd + ")을 넘을 수 없습니다.");
         }
     }

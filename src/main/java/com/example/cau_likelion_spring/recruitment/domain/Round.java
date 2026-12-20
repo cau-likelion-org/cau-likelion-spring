@@ -33,7 +33,7 @@ import java.time.LocalTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Round extends BaseTimeEntity {
 
-    /** 불합격자·미제출자 보관 기간 (모집 종료일로부터, 개월) */
+    /** 불합격자·미제출자 보관 기간 (모집 종료일 = 최종 결과 공개 일시로부터, 개월) */
     public static final int NON_PASSED_RETENTION_MONTHS = 3;
 
     @Id
@@ -186,12 +186,14 @@ public class Round extends BaseTimeEntity {
     }
 
     /**
-     * 불합격자·미제출자 보관 기간이 지났는지 (모집 종료일 = 결과 확인 종료일로부터 3개월 경과).
-     * 종료일이 비어 있으면(최종 결과 예약 전) 지나지 않은 것으로 본다.
+     * 불합격자·미제출자 보관 기간이 지났는지 (모집 종료일 = 최종 결과 공개 일시로부터 3개월 경과).
+     * 공고에 안내하는 발표 예정일(NoticeSchedule)이 아니라 실제 공개 일시를 기준으로 한다.
+     * 공개 일시가 비어 있거나(최종 결과 예약 전) 결과 확인 기간이 끝나지 않았으면 지나지 않은 것으로 본다.
      */
     public boolean isNonPassedRetentionExpired(LocalDateTime now) {
-        LocalDateTime resultCheckEndAt = getResultPublication().getResultCheckEndAt();
-        return resultCheckEndAt != null && now.isAfter(resultCheckEndAt.plusMonths(NON_PASSED_RETENTION_MONTHS));
+        LocalDateTime finalPublishAt = getResultPublication().getFinalPublishAt();
+        return finalPublishAt != null && isResultCheckClosed(now)
+                && now.isAfter(finalPublishAt.plusMonths(NON_PASSED_RETENTION_MONTHS));
     }
 
     /**

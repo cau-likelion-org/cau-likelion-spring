@@ -13,6 +13,7 @@ import com.example.cau_likelion_spring.member.dto.FcmTokenRequest;
 import com.example.cau_likelion_spring.member.dto.MemberResponse;
 import com.example.cau_likelion_spring.member.dto.MemberUpdateRequest;
 import com.example.cau_likelion_spring.member.dto.PushSettingRequest;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
@@ -21,11 +22,10 @@ import com.example.cau_likelion_spring.member.repository.MemberRepository;
 import com.example.cau_likelion_spring.organization.domain.Part;
 import com.example.cau_likelion_spring.organization.repository.PartRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -48,10 +48,9 @@ public class MemberService {
     }
 
     /** 이름/기수/파트/권한으로 구성원을 검색한다. 각 파라미터는 선택이며, 지정하지 않으면 전체 조회된다. */
-    public List<MemberResponse> getAll(String name, Integer generationNumber, Long partId, MemberRole role) {
-        return memberRepository.search(name, generationNumber, partId, role).stream()
-                .map(MemberResponse::from)
-                .toList();
+    public PageResponse<MemberResponse> getAll(String name, Integer generationNumber, Long partId, MemberRole role,
+                                               Pageable pageable) {
+        return PageResponse.from(memberRepository.search(name, generationNumber, partId, role, pageable), MemberResponse::from);
     }
 
     @Transactional

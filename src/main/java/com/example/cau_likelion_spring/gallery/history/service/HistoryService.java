@@ -19,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -70,26 +69,23 @@ public class HistoryService {
 
         history.update(generation, request.title(), request.description(), request.startDate(), request.endDate());
 
+        String oldThumbnailUrl = history.getThumbnailUrl();
+        List<String> oldImageUrls = getImageUrls(history);
+
         if (request.thumbnailUrl() != null) {
-            if (!request.thumbnailUrl().equals(history.getThumbnailUrl())) {
-                s3Uploader.deleteByUrl(history.getThumbnailUrl());
-            }
             history.updateThumbnail(request.thumbnailUrl());
         }
 
         List<String> imageUrls;
         if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
-            // 새 목록에 없는(=제거된) 이미지의 S3 파일만 삭제 - 그대로 유지되는 이미지의 URL을 지우면 안 되므로 차집합만 계산
-            Set<String> newImageUrls = Set.copyOf(request.imageUrls());
-            getImageUrls(history).stream()
-                    .filter(url -> !newImageUrls.contains(url))
-                    .forEach(s3Uploader::deleteByUrl);
             historyImageRepository.deleteAllByHistory(history);
             imageUrls = request.imageUrls();
             saveImages(history, imageUrls);
         } else {
-            imageUrls = getImageUrls(history);
+            imageUrls = oldImageUrls;
         }
+
+        s3Uploader.deleteUnused(oldThumbnailUrl, oldImageUrls, history.getThumbnailUrl(), imageUrls);
 
         return HistoryDetailResponse.of(history, imageUrls);
     }

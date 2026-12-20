@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -105,9 +104,8 @@ public class SessionService {
                         "존재하지 않는 세션입니다. sessionId=" + sessionId
                 ));
 
-        if (request.getThumbnailUrl() != null && !request.getThumbnailUrl().equals(session.getThumbnailUrl())) {
-            s3Uploader.deleteByUrl(session.getThumbnailUrl());
-        }
+        String oldThumbnailUrl = session.getThumbnailUrl();
+        List<String> oldImageUrls = getImageUrls(session);
 
         session.update(
                 request.getTitle(), request.getDescription(), request.getSessionDate(),
@@ -117,11 +115,6 @@ public class SessionService {
         // imageUrls가 요청에 명시적으로 넘어온 경우에만 이미지 목록을 통째로 교체
         List<String> imageUrls;
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
-            // 새 목록에 없는(=제거된) 이미지의 S3 파일만 삭제 - 그대로 유지되는 이미지의 URL을 지우면 안 되므로 차집합만 계산
-            Set<String> newImageUrls = Set.copyOf(request.getImageUrls());
-            getImageUrls(session).stream()
-                    .filter(url -> !newImageUrls.contains(url))
-                    .forEach(s3Uploader::deleteByUrl);
             sessionImageRepository.deleteAllBySession(session);
 
             imageUrls = request.getImageUrls();
@@ -134,8 +127,10 @@ public class SessionService {
             }
             sessionImageRepository.saveAll(newImages);
         } else {
-            imageUrls = getImageUrls(session);
+            imageUrls = oldImageUrls;
         }
+
+        s3Uploader.deleteUnused(oldThumbnailUrl, oldImageUrls, session.getThumbnailUrl(), imageUrls);
 
         return SessionResponseDto.from(session, imageUrls);
     }

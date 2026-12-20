@@ -26,6 +26,8 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -115,6 +117,20 @@ public class S3Uploader {
         } catch (Exception e) {
             log.warn("S3 파일 삭제 실패 (무시하고 진행): url={}", url, e);
         }
+    }
+
+    /**
+     * 게시물 수정으로 더 이상 쓰이지 않게 된 이미지 파일만 삭제한다.
+     * 썸네일은 본문 이미지 중 하나를 골라 같은 URL을 쓰므로, 수정 후의 썸네일과 본문 이미지 어디에도 없는 URL만 지운다.
+     * (썸네일만 따로 비교해서 지우면, 본문에 남아 있는 이전 썸네일 이미지가 깨짐)
+     */
+    public void deleteUnused(String oldThumbnailUrl, List<String> oldImageUrls,
+                             String newThumbnailUrl, List<String> newImageUrls) {
+        Set<String> unusedUrls = new LinkedHashSet<>(oldImageUrls);
+        unusedUrls.add(oldThumbnailUrl);
+        unusedUrls.remove(newThumbnailUrl);
+        newImageUrls.forEach(unusedUrls::remove);
+        unusedUrls.forEach(this::deleteByUrl);
     }
 
     /**

@@ -119,7 +119,7 @@ public class ApplicantCsvExportService {
                              List<QuestionColumn> questionColumns) {
         List<String> cells = new ArrayList<>(Arrays.asList(
                 summary.name(),
-                summary.phone(),
+                formatPhone(summary.phone()),
                 summary.email(),
                 application.getStudentNumber(),
                 application.getDepartment(),
@@ -222,6 +222,19 @@ public class ApplicantCsvExportService {
                 ? "round" + round.getId()
                 : String.valueOf(round.getGeneration().getNumber());
         return "applications_" + roundName + "_" + date + ".csv";
+    }
+
+    /**
+     * 01012345678 → 010-1234-5678 (10자리는 010-123-4567).
+     * 숫자만 있으면 엑셀이 숫자로 읽어 앞의 0을 지우므로, 하이픈을 넣어 문자열로 읽히게 한다 (노션에도 그대로 보임).
+     * 형식이 다른 값은 그대로 둔다.
+     */
+    static String formatPhone(String phone) {
+        if (phone == null || !phone.matches("\\d{10,11}")) {
+            return phone;
+        }
+        int middleEnd = phone.length() - 4;
+        return phone.substring(0, 3) + "-" + phone.substring(3, middleEnd) + "-" + phone.substring(middleEnd);
     }
 
     private static String format(LocalDateTime dateTime) {

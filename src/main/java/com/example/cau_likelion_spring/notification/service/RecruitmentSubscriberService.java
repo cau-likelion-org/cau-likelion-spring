@@ -11,6 +11,7 @@ import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.domain.Part;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import com.example.cau_likelion_spring.organization.repository.PartRepository;
+import com.example.cau_likelion_spring.recruitment.repository.RoundRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
@@ -18,6 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +34,7 @@ public class RecruitmentSubscriberService {
     private final RecruitmentSubscriberRepository recruitmentSubscriberRepository;
     private final GenerationRepository generationRepository;
     private final PartRepository partRepository;
+    private final RoundRepository roundRepository;
 
     @Transactional
     public RecruitmentSubscriberResponse subscribe(RecruitmentSubscribeRequest request) {
@@ -96,14 +99,29 @@ public class RecruitmentSubscriberService {
     }
 
     /**
-     * 매년 3월 1일 00:00(KST)에 구독자 목록 전체 초기화.
+     * 현재 회차 모집공고의 최종 결과 발표 예정 일시(notice_final_result_at)가 지나면 그 전에 신청한 구독자를 삭제한다.
+     * 매일 04:00(KST)에 확인한다. 발표일 이후에 신청한 사람은 다음 모집 알림 대상이라 남긴다.
+     * 발표일이 비어 있으면(모집공고 등록 전) 아무것도 지우지 않는다. 이미 지운 뒤 다시 돌아도 지울 대상이 없어 결과가 같다.
      * 기존 EmailSentLog는 남고 subscriber_id만 null로 바뀜 (EmailSentLog.subscriber에 ON DELETE SET NULL 설정됨).
      */
-    @Scheduled(cron = "0 0 0 1 3 *", zone = "Asia/Seoul")
+    @Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")
     @Transactional
-    public void resetAll() {
-        long count = recruitmentSubscriberRepository.count();
-        recruitmentSubscriberRepository.deleteAllInBatch();
-        log.info("모집 알림 구독자 연간 초기화 완료. 삭제된 구독자 수: {}", count);
+    public void resetAfterFinalResult() {
+        resetAfterFinalResult(LocalDateTime.now());
+    }
+
+    @Transactional
+    public int resetAfterFinalResult(LocalDateTime now) {
+        LocalDateTime finalResultAt = roundRepository.findTopByOrderByIdDesc()
+                .map(round -> round.getNoticeSchedule().getFinalResultAt())
+                .orElse(null);
+        if (finalResultAt == null || now.isBefore(finalResultAt)) {
+            return 0;
+        }
+        int deleted = recruitmentSubscriberRepository.deleteAllRegisteredBefore(finalResultAt);
+        if (deleted > 0) {
+            log.info("모집 알림 구독자 초기화 완료 (최종 결과 발표일 {} 이전 신청자). 삭제된 구독자 수: {}", finalResultAt, deleted);
+        }
+        return deleted;
     }
 }

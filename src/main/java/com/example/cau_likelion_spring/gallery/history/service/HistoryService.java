@@ -8,12 +8,14 @@ import com.example.cau_likelion_spring.gallery.history.dto.HistoryListResponse;
 import com.example.cau_likelion_spring.gallery.history.dto.HistoryUpdateRequest;
 import com.example.cau_likelion_spring.gallery.history.repository.HistoryImageRepository;
 import com.example.cau_likelion_spring.gallery.history.repository.HistoryRepository;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,10 +33,9 @@ public class HistoryService {
     private final GenerationRepository generationRepository;
     private final S3Uploader s3Uploader;
 
-    public List<HistoryListResponse> getList() {
-        return historyRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc().stream()
-                .map(HistoryListResponse::from)
-                .toList();
+    public PageResponse<HistoryListResponse> getList(Pageable pageable) {
+        return PageResponse.from(historyRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc(pageable),
+                HistoryListResponse::from);
     }
 
     public HistoryDetailResponse getDetail(Long id) {

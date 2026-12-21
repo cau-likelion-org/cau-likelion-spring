@@ -4,6 +4,7 @@ import com.example.cau_likelion_spring.notification.domain.RecruitmentSubscriber
 import com.example.cau_likelion_spring.notification.dto.AvailablePartResponse;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentSubscribeRequest;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentSubscriberResponse;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.notification.repository.RecruitmentSubscriberRepository;
@@ -14,6 +15,9 @@ import com.example.cau_likelion_spring.organization.repository.PartRepository;
 import com.example.cau_likelion_spring.recruitment.repository.RoundRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -54,14 +58,13 @@ public class RecruitmentSubscriberService {
      * interestPartName으로 필터링한다 (id 아님). Part는 기수마다 새로 생성되는 row라 12기 "Backend"와
      * 13기 "Backend"는 id가 다른데, "백엔드 지원자 전체"를 보고 싶은 게 실제 니즈라 이름 기준으로 묶는다.
      */
-    public List<RecruitmentSubscriberResponse> getAll(String interestPartName) {
-        List<RecruitmentSubscriber> subscribers = (interestPartName != null)
-                ? recruitmentSubscriberRepository.findAllByInterestParts_NameOrderByRegisteredAtDesc(interestPartName)
-                : recruitmentSubscriberRepository.findAll(Sort.by(Sort.Direction.DESC, "registeredAt"));
+    public PageResponse<RecruitmentSubscriberResponse> getAll(String interestPartName, Pageable pageable) {
+        Page<RecruitmentSubscriber> subscribers = (interestPartName != null)
+                ? recruitmentSubscriberRepository.findAllByInterestParts_NameOrderByRegisteredAtDesc(interestPartName, pageable)
+                : recruitmentSubscriberRepository.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        Sort.by(Sort.Direction.DESC, "registeredAt")));
 
-        return subscribers.stream()
-                .map(RecruitmentSubscriberResponse::of)
-                .toList();
+        return PageResponse.from(subscribers, RecruitmentSubscriberResponse::of);
     }
 
     /**

@@ -5,6 +5,8 @@ import com.example.cau_likelion_spring.gallery.history.dto.HistoryDetailResponse
 import com.example.cau_likelion_spring.gallery.history.dto.HistoryListResponse;
 import com.example.cau_likelion_spring.gallery.history.dto.HistoryUpdateRequest;
 import com.example.cau_likelion_spring.gallery.history.service.HistoryService;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,8 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @Tag(name = "History (갤러리 - 추억)", description = "갤러리 '추억' 게시물 조회/등록/수정/삭제 API")
 @RestController
 @RequestMapping("/api/gallery/histories")
@@ -24,10 +24,12 @@ public class HistoryController {
 
     private final HistoryService historyService;
 
-    @Operation(summary = "추억 목록 조회", description = "기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순으로 추억 게시물 목록을 조회합니다.")
+    @Operation(summary = "추억 목록 조회", description = "기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순으로 추억 게시물 목록을 조회합니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 32개).")
     @GetMapping
-    public ResponseEntity<List<HistoryListResponse>> getList() {
-        return ResponseEntity.ok(historyService.getList());
+    public ResponseEntity<PageResponse<HistoryListResponse>> getList(
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "32") int size) {
+        return ResponseEntity.ok(historyService.getList(PageRequests.of(page, size)));
     }
 
     @Operation(summary = "추억 상세 조회", description = "게시물 ID로 추억 게시물 상세 정보를 조회합니다.")

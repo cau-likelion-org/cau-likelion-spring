@@ -1,5 +1,7 @@
 package com.example.cau_likelion_spring.project.controller;
 
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import com.example.cau_likelion_spring.project.domain.ProjectCategory;
 import com.example.cau_likelion_spring.project.dto.ProjectRequest;
 import com.example.cau_likelion_spring.project.dto.ProjectResponse;
@@ -16,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @Tag(name = "Project", description = "프로젝트 API")
 @RestController
@@ -41,13 +42,15 @@ public class ProjectController {
     }
 
     @Operation(summary = "프로젝트 목록 조회",
-            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 생성일 기준 내림차순으로 정렬됩니다.")
+            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 생성일 기준 내림차순으로 정렬됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @GetMapping
-    public ResponseEntity<List<ProjectResponse>> getAll(
+    public ResponseEntity<PageResponse<ProjectResponse>> getAll(
             @Parameter(description = "기수 ID로 필터링") @RequestParam(required = false) Long generationId,
-            @Parameter(description = "카테고리로 필터링") @RequestParam(required = false) ProjectCategory category) {
-        return ResponseEntity.ok(projectService.getAll(generationId, category));
+            @Parameter(description = "카테고리로 필터링") @RequestParam(required = false) ProjectCategory category,
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(projectService.getAll(generationId, category, PageRequests.of(page, size)));
     }
 
     @Operation(summary = "프로젝트 단건 조회", description = "프로젝트 ID로 상세 정보를 조회합니다.")

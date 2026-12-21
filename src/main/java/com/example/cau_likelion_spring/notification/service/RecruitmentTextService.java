@@ -7,12 +7,15 @@ import com.example.cau_likelion_spring.notification.domain.RecruitmentText;
 import com.example.cau_likelion_spring.notification.dto.RecipientResponse;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentTextRequest;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentTextResponse;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.notification.repository.EmailSentLogRepository;
 import com.example.cau_likelion_spring.notification.repository.RecruitmentSubscriberRepository;
 import com.example.cau_likelion_spring.notification.repository.RecruitmentTextRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,15 +52,14 @@ public class RecruitmentTextService {
         return RecruitmentTextResponse.of(text, logs.size(), 0, 0, recipients);
     }
 
-    public List<RecruitmentTextResponse> getAll() {
+    public PageResponse<RecruitmentTextResponse> getAll(Pageable pageable) {
         Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
-        return recruitmentTextRepository.findAll(sort).stream()
-                .map(text -> {
-                    TextCounts counts = countLogs(text);
-                    return RecruitmentTextResponse.of(
-                            text, counts.target(), counts.success(), counts.failed(), counts.recipients());
-                })
-                .toList();
+        Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        return PageResponse.from(recruitmentTextRepository.findAll(sortedPageable), text -> {
+            TextCounts counts = countLogs(text);
+            return RecruitmentTextResponse.of(
+                    text, counts.target(), counts.success(), counts.failed(), counts.recipients());
+        });
     }
 
     public RecruitmentTextResponse getById(Long id) {

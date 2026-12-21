@@ -8,6 +8,7 @@ import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryListRes
 import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryUpdateRequest;
 import com.example.cau_likelion_spring.gallery.project.repository.ProjectGalleryImageRepository;
 import com.example.cau_likelion_spring.gallery.project.repository.ProjectGalleryRepository;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
@@ -15,6 +16,8 @@ import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import com.example.cau_likelion_spring.project.domain.ProjectCategory;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,22 +35,20 @@ public class ProjectGalleryService {
     private final GenerationRepository generationRepository;
     private final S3Uploader s3Uploader;
 
-    public List<ProjectGalleryListResponse> getList(Integer generationNumber, ProjectCategory category) {
-        List<ProjectGallery> projectGalleries;
+    public PageResponse<ProjectGalleryListResponse> getList(Integer generationNumber, ProjectCategory category, Pageable pageable) {
+        Page<ProjectGallery> projectGalleries;
 
         if (generationNumber != null && category != null) {
-            projectGalleries = projectGalleryRepository.findByGeneration_NumberAndCategoryOrderByStartDateDescTitleAsc(generationNumber, category);
+            projectGalleries = projectGalleryRepository.findByGeneration_NumberAndCategoryOrderByStartDateDescTitleAsc(generationNumber, category, pageable);
         } else if (generationNumber != null) {
-            projectGalleries = projectGalleryRepository.findByGeneration_NumberOrderByStartDateDescTitleAsc(generationNumber);
+            projectGalleries = projectGalleryRepository.findByGeneration_NumberOrderByStartDateDescTitleAsc(generationNumber, pageable);
         } else if (category != null) {
-            projectGalleries = projectGalleryRepository.findByCategoryOrderByGeneration_NumberDescStartDateDescTitleAsc(category);
+            projectGalleries = projectGalleryRepository.findByCategoryOrderByGeneration_NumberDescStartDateDescTitleAsc(category, pageable);
         } else {
-            projectGalleries = projectGalleryRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc();
+            projectGalleries = projectGalleryRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc(pageable);
         }
 
-        return projectGalleries.stream()
-                .map(ProjectGalleryListResponse::from)
-                .toList();
+        return PageResponse.from(projectGalleries, ProjectGalleryListResponse::from);
     }
 
     public ProjectGalleryDetailResponse getDetail(Long id) {

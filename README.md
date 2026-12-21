@@ -9,8 +9,6 @@
 
 <a href="https://cau-likelion.org/"><img src="https://img.shields.io/badge/서비스_바로가기-cau--likelion.org-FF7710?style=for-the-badge" alt="서비스"></a>
 
-<br><br>
-
 <img src="https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white">
 <img src="https://img.shields.io/badge/MySQL_8.4-4479A1?style=flat-square&logo=mysql&logoColor=white">
 <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">

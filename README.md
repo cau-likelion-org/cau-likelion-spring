@@ -1,9 +1,26 @@
-# 중하하 — CAU LikeLion 공식 홈페이지 서버
 
-중앙대학교 멋쟁이사자처럼 공식 홈페이지의 백엔드 서버입니다.<br>
-동아리 소개부터 아기사자 활동 관리, 신규 부원 리크루팅까지 한 서버에서 처리합니다.
 
-> 주소: https://cau-likelion.org/
+# 중앙대학교 멋쟁이사자처럼 공식 홈페이지 (Server)
+<div align="center">
+<p>
+동아리 소개부터 아기사자 활동 관리, 신규 부원 리크루팅까지<br>
+한 서버에서 처리합니다.
+</p>
+
+<a href="https://cau-likelion.org/"><img src="https://img.shields.io/badge/서비스_바로가기-cau--likelion.org-FF7710?style=for-the-badge" alt="서비스"></a>
+
+<br><br>
+
+<img src="https://img.shields.io/badge/Java_17-007396?style=flat-square&logo=openjdk&logoColor=white">
+<img src="https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white">
+<img src="https://img.shields.io/badge/MySQL_8.4-4479A1?style=flat-square&logo=mysql&logoColor=white">
+<img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
+<img src="https://img.shields.io/badge/AWS-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white">
+<img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white">
+
+</div>
+
+<br>
 
 <br>
 

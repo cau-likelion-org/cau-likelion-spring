@@ -33,7 +33,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ExtendWith(MockitoExtension.class)
 class ApplicantDataPurgeServiceTest {
 
-    /** 결과 확인 종료일 (모집 종료일) */
+    /** 최종 결과 공개 일시 (모집 종료일) */
+    private static final LocalDateTime FINAL_PUBLISHED_AT = LocalDateTime.of(2027, 3, 20, 18, 0);
+
+    /** 결과 확인 종료일 */
     private static final LocalDateTime CLOSED_AT = LocalDateTime.of(2027, 3, 31, 23, 59);
 
     @Mock
@@ -62,7 +65,7 @@ class ApplicantDataPurgeServiceTest {
     void 모집_종료_3개월이_지나면_합격자는_남기고_불합격자와_미제출자를_파기한다() {
         Round round = givenRound(CLOSED_AT, 2027);
 
-        PurgeResult result = service.purgeRound(1L, CLOSED_AT.plusMonths(3).plusMinutes(1));
+        PurgeResult result = service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(3).plusMinutes(1));
 
         verify(applicantDataEraser).erase(List.of(failed, notSubmitted));
         assertThat(result).isEqualTo(new PurgeResult(0, 2));
@@ -72,7 +75,7 @@ class ApplicantDataPurgeServiceTest {
     void 원본을_지우기_전에_같은_흐름에서_통계_스냅샷을_먼저_만든다() {
         Round round = givenRound(CLOSED_AT, 2027);
 
-        service.purgeRound(1L, CLOSED_AT.plusMonths(4));
+        service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(4));
 
         InOrder order = inOrder(statsSnapshotService, applicantDataEraser);
         order.verify(statsSnapshotService).createSnapshotIfAbsent(round);
@@ -84,7 +87,7 @@ class ApplicantDataPurgeServiceTest {
         Round round = givenRound(CLOSED_AT, 2027);
         given(statsSnapshotService.createSnapshotIfAbsent(round)).willThrow(new IllegalStateException("집계 실패"));
 
-        assertThatThrownBy(() -> service.purgeRound(1L, CLOSED_AT.plusMonths(4)))
+        assertThatThrownBy(() -> service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(4)))
                 .isInstanceOf(IllegalStateException.class);
         verify(applicantDataEraser, never()).erase(any());
     }
@@ -93,7 +96,7 @@ class ApplicantDataPurgeServiceTest {
     void 모집_종료_3개월_전이면_아무것도_하지_않는다() {
         givenRoundOnly(CLOSED_AT, 2027);
 
-        PurgeResult result = service.purgeRound(1L, CLOSED_AT.plusMonths(3));
+        PurgeResult result = service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(3));
 
         assertThat(result).isEqualTo(PurgeResult.NONE);
         verifyNoInteractions(statsSnapshotService, applicantDataEraser);
@@ -124,7 +127,7 @@ class ApplicantDataPurgeServiceTest {
     }
 
     @Test
-    void 결과_확인_종료일이_없는_회차는_파기하지_않는다() {
+    void 최종_결과를_예약하지_않은_회차는_파기하지_않는다() {
         givenRoundOnly(null, 2027);
 
         assertThat(service.purgeRound(1L, LocalDateTime.of(2030, 1, 1, 0, 0))).isEqualTo(PurgeResult.NONE);
@@ -137,21 +140,41 @@ class ApplicantDataPurgeServiceTest {
         given(resultRepository.findApplicantIdsByFinalResult(round, ApplicationResult.PASS)).willReturn(List.of());
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of());
 
-        assertThat(service.purgeRound(1L, CLOSED_AT.plusMonths(4))).isEqualTo(PurgeResult.NONE);
+        assertThat(service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(4))).isEqualTo(PurgeResult.NONE);
+        verifyNoInteractions(statsSnapshotService, applicantDataEraser);
+    }
+
+    @Test
+    void 공고의_발표_예정일이_아니라_실제_공개_일시로_판정한다() {
+        Round round = givenRoundOnly(CLOSED_AT, 2027);
+        round.updateNoticeSchedule(null, null, null, null, null, FINAL_PUBLISHED_AT.minusMonths(1), null);
+
+        assertThat(service.purgeRound(1L, FINAL_PUBLISHED_AT.plusMonths(3))).isEqualTo(PurgeResult.NONE);
+    }
+
+    @Test
+    void 보관_기간이_지나도_결과_확인_기간이_끝나지_않았으면_파기하지_않는다() {
+        LocalDateTime lateClosedAt = FINAL_PUBLISHED_AT.plusMonths(5);
+        givenRoundOnly(lateClosedAt, 2027);
+
+        assertThat(service.purgeRound(1L, lateClosedAt)).isEqualTo(PurgeResult.NONE);
         verifyNoInteractions(statsSnapshotService, applicantDataEraser);
     }
 
     /** 합격자 1명(id 1), 불합격자 1명(id 2), 미제출자 1명(id 3)이 있는 회차 */
-    private Round givenRound(LocalDateTime resultCheckDeadLine, Integer year) {
-        Round round = givenRoundOnly(resultCheckDeadLine, year);
+    private Round givenRound(LocalDateTime resultCheckEndAt, Integer year) {
+        Round round = givenRoundOnly(resultCheckEndAt, year);
         given(resultRepository.findApplicantIdsByFinalResult(round, ApplicationResult.PASS)).willReturn(List.of(1L));
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(passed, failed, notSubmitted));
         return round;
     }
 
-    private Round givenRoundOnly(LocalDateTime resultCheckDeadLine, Integer year) {
+    private Round givenRoundOnly(LocalDateTime resultCheckEndAt, Integer year) {
         Generation generation = Generation.builder().number(14).year(year).status(GenerationStatus.BEFORE_ACTIVITY).build();
-        Round round = Round.builder().generation(generation).resultCheckEndAt(resultCheckDeadLine).build();
+        Round round = Round.builder().generation(generation).build();
+        if (resultCheckEndAt != null) {
+            round.reserveFinalResult(FINAL_PUBLISHED_AT, resultCheckEndAt);
+        }
         ReflectionTestUtils.setField(round, "id", 1L);
         given(roundRepository.findById(1L)).willReturn(Optional.of(round));
         return round;

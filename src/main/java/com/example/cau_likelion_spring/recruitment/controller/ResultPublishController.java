@@ -79,7 +79,7 @@ public class ResultPublishController {
     @Operation(summary = "최종 결과 공개 예약 (백오피스)",
             description = "최종 결과 공개 일시와 결과 확인 종료일을 함께 설정합니다. 예약 시각이 되면 일괄 공개됩니다. "
                     + FINAL_CONDITION_RULE
-                    + "일정 규칙: 현재 < 서류 결과 공개 일시 < 최종 공개 일시 < 결과 확인 종료일 ≤ 서류 모집 마감일 + 3개월(불합격자 보관 기간), 위반 시 400. "
+                    + "일정 규칙: 현재 < 서류 결과 공개 일시 < 최종 공개 일시 < 결과 확인 종료일 ≤ 최종 공개 일시 + 3개월(불합격자 보관 기간), 위반 시 400. "
                     + "조건 미충족 409, 이미 예약·공개 상태면 409(변경은 취소 후 다시 예약)입니다. " + RESPONSE_RULE)
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PutMapping("/final")

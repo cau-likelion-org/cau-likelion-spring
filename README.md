@@ -1,7 +1,7 @@
 # 중하하 — CAU LikeLion 공식 홈페이지 서버
 
-중앙대학교 멋쟁이사자처럼 공식 홈페이지의 백엔드 서버입니다.
-기존 Django 홈페이지를 Spring Boot로 새로 만들었고, 동아리 소개부터 아기사자 활동 관리, 신규 부원 리크루팅까지 한 서버에서 처리합니다.
+중앙대학교 멋쟁이사자처럼 공식 홈페이지의 백엔드 서버입니다.<br>
+동아리 소개부터 아기사자 활동 관리, 신규 부원 리크루팅까지 한 서버에서 처리합니다.
 
 > 주소: https://cau-likelion.org/
 
@@ -131,7 +131,7 @@ cp .env.example .env      # 값 채우기
 docker compose up -d --build
 ```
 
-환경변수, IDE에서 실행하는 방법, 배포 환경 참고사항은 [`docs/setup.md`](docs/setup.md)에 있습니다.
+환경변수, IDE에서 실행하는 방법, 배포 환경 참고사항은 [`docs/setup.md`](docs/setup.md)에 있습니다.<br>
 API 문서는 서버 실행 후 `/swagger-ui/index.html`에서 볼 수 있습니다.
 
 <br>

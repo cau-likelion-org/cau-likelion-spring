@@ -25,7 +25,7 @@ public class IndicatorController {
         return ResponseEntity.ok(indicatorService.getIndicator());
     }
 
-    @Operation(summary = "정량 지표 수정", description = "요청 바디로 전체 필드를 덮어씁니다. ADMIN 권한이 필요합니다.")
+    @Operation(summary = "정량 지표 수정", description = "요청 바디로 전체 필드를 덮어씁니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PutMapping
     public ResponseEntity<IndicatorResponseDto> updateIndicator(

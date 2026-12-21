@@ -1,161 +1,137 @@
-# CAU LikeLion Spring
+# 중하하 — CAU LikeLion 공식 홈페이지 서버
 
-중앙대 멋쟁이 사자처럼 공식 홈페이지 서버 레포지토리
+중앙대학교 멋쟁이사자처럼 공식 홈페이지의 백엔드 서버입니다.
+기존 Django 홈페이지를 Spring Boot로 새로 만들었고, 동아리 소개부터 아기사자 활동 관리, 신규 부원 리크루팅까지 한 서버에서 처리합니다.
+
+> 주소: https://cau-likelion.org/
+
+<br>
+
+## 아키텍처
+
+![아키텍처](docs/images/architecture.png)
+
+- `main`에 push하면 GitHub Actions가 빌드해서 Docker 이미지를 GHCR에 올리고, EC2는 그 이미지를 받아 컨테이너만 교체합니다.
+- 요청은 Elastic IP → nginx(HTTPS) → Spring Boot 순서로 들어오고, 데이터는 RDS(MySQL), 파일은 S3, 컨테이너 로그는 CloudWatch Logs에 저장됩니다.
+
+<br>
 
 ## 기술 스택
 
-- Java 17
-- Spring Boot 4.1.0
-- Spring Data JPA
-- MySQL 8.4
-- Gradle
-- Docker / Docker Compose
-- AWS S3 (이미지/파일 업로드), Firebase Admin SDK (FCM 푸시 알림)
+| 구분 | 사용 기술 |
+|---|---|
+| Language / Framework | Java 17, Spring Boot 4.1, Spring Data JPA, Spring Security |
+| Database | MySQL 8.4 (AWS RDS) |
+| Infra | AWS EC2 (t3.micro), S3, CloudWatch Logs, nginx, Docker |
+| CI/CD | GitHub Actions, GHCR |
+| 인증 | Google OAuth (ID Token), JWT |
+| 기타 | Bucket4j (요청 제한), Thumbnailator·WebP (이미지 처리), Firebase Admin (FCM), Gmail SMTP, springdoc (Swagger), k6 (부하 테스트) |
 
-## 로컬 실행 방법
+<br>
 
-### 1. 환경변수 파일 생성
+## 주요 기능
 
-프로젝트 루트의 `.env.example`을 복사하여 `.env`를 생성합니다.
+| 도메인 | 기능 |
+|---|---|
+| 소개 페이지 | 트랙·커리큘럼·인재상·FAQ·정량 지표·활동·로드맵 관리, 랜딩에 노출할 프로젝트 지정 |
+| 프로젝트 · 갤러리 · 블로그 | 프로젝트 게시, 추억·세션 갤러리, 블로그 URL만 넣으면 썸네일·요약을 스크래핑해 등록 |
+| 아기사자 관리 | 주차별 과제 제출·평가(개별 마감일 지원), 출결 체크, 상벌점 계산 |
+| 리크루팅 | 회차·공고 관리, 지원자 계정과 이메일 인증, 지원서·파일 제출, 면접 시간 선택, 서류·최종 결과 공개 예약, 결과 조회, 지원 현황 대시보드, CSV 내보내기 |
+| 알림 | 모집 알림 구독, 모집 공고 메일 예약 발송, FCM 푸시 |
 
-```bash
-cp .env.example .env
-```
+<br>
 
-`.env` 파일을 열어 필요한 값을 채워 넣습니다. DB 접속 정보 외에도 아래 값들이 필요합니다 - 특히 **JWT_SECRET, GOOGLE_CLIENT_ID, AWS_ACCESS_KEY/AWS_SECRET_KEY/AWS_S3_BUCKET은 기본값이 없어서 비워두면 애플리케이션 컨텍스트 로딩 자체가 실패합니다.**
+## 신경 쓴 부분
 
-```env
-# MySQL
-MYSQL_DATABASE=chunghaha
-MYSQL_USER=chunghaha
-MYSQL_PASSWORD=your_password
-MYSQL_ROOT_PASSWORD=your_root_password
+### 1. 메모리 1GB 서버에서 안정적으로 운영하기
 
-# JWT (32바이트 이상, 필수)
-JWT_SECRET=
+EC2 t3.micro(메모리 1GB) 한 대에 nginx와 Spring Boot가 같이 떠 있어서, JVM이 메모리를 다 쓰면 리눅스가 프로세스를 예고 없이 죽일 수 있었습니다.
 
-# 구글 로그인 (ID Token 검증용, 필수)
-GOOGLE_CLIENT_ID=
+- k6로 운영과 같은 제한(메모리 700MB, CPU 2개)을 건 컨테이너에 부하 테스트를 하며 메모리를 항목별로 측정
+- 힙 400MB → 300MB (실제 사용은 최대 약 190MB), Tomcat 스레드 200 → 100, 스레드 스택 1MB → 512KB, malloc 영역 2개로 제한
+- 힙 밖 메모리 약 445MB → 약 330MB로 줄이고, 컨테이너 한도(700MB) 안에서 nginx·OS가 쓸 여유 확보
+- 힙이 부족하면 반쯤 죽은 채로 버티지 않고 바로 종료 → Docker가 재시작
 
-# S3 (이미지/파일 업로드, 필수 - 값이 없으면 S3Uploader 빈 생성에 실패해 서버가 안 뜸)
-AWS_ACCESS_KEY=
-AWS_SECRET_KEY=
-AWS_S3_BUCKET=
+### 2. 부하 테스트로 병목 찾기
 
-# Firebase (FCM 푸시 알림, 비워두면 알림 기능만 비활성화되고 서버는 정상 기동)
-FIREBASE_CREDENTIALS_BASE64=
+공개 API와 리크루팅 시나리오(지원 페이지 조회, 마감 직전 제출, 결과 공개 순간)를 k6로 재현했습니다.
 
-# Mail (모집 알림 발송용 Gmail SMTP, 비워두면 메일 발송 기능만 비활성화)
-MAIL_PASSWORD=
-```
+- 프로젝트 목록 조회의 N+1 문제 발견 (목록 1번에 쿼리 307번)
+- 연관 데이터를 한 번에 불러오도록 바꿔 쿼리 307 → 10번
+- 200명 동시 접속 기준 p95 1,488ms → 141ms, 처리량 초당 약 107건 → 약 194건
 
-전체 항목은 `.env.example`을 참고하세요.
+자세한 측정 방법과 결과는 [`loadtest/README.md`](loadtest/README.md)에 있습니다.
 
-`.env`는 Git에 커밋되지 않습니다 (`.gitignore`에 등록되어 있음). 각자 로컬에서만 생성해서 사용하세요.
+### 3. 배포 자동화
 
-### 2. Docker Compose 실행
+- EC2에서 직접 빌드하면 메모리 부족으로 죽을 수 있어서, 빌드는 GitHub Actions에서 하고 EC2는 GHCR 이미지만 받아 실행
+- 컨테이너 로그를 CloudWatch Logs로 보내서 재배포로 컨테이너가 지워져도 로그가 남음 (EC2 IAM 역할로 인증해서 키를 따로 두지 않음)
 
-DB와 백엔드를 함께 띄웁니다.
+### 4. 파일 업로드
 
-```bash
-docker compose up -d --build
-```
+- **리크루팅 첨부 파일**: 서버를 거치지 않고 presigned URL로 브라우저에서 S3에 바로 업로드. 임시 경로에 올린 뒤 제출할 때 정식 경로로 옮기고, 제출되지 않은 임시 파일은 S3 수명 주기 규칙으로 하루 뒤 자동 삭제
+- 지원 파일은 비공개 경로에 저장하고, 볼 때만 기한이 있는 열람 링크를 발급
+- **일반 이미지**: 업로드할 때 긴 변 1920px로 리사이징 (헤더만 먼저 읽어 크기를 확인하고, 작은 이미지는 원본 유지)
+- 기존 이미지 약 580장을 WebP로 일괄 변환하는 일회용 스크립트 작성 ([`scripts/image-webp-migration`](scripts/image-webp-migration))
 
-- 최초 실행 시 MySQL 이미지 다운로드 → 백엔드 이미지 빌드 → MySQL 컨테이너 기동 → health check 통과 → 백엔드 컨테이너 기동 순서로 진행됩니다.
-- 코드를 수정한 뒤에는 다시 `--build` 옵션으로 재실행해야 반영됩니다.
+### 5. 지원자 개인정보 보관·파기
 
-### 3. 실행 상태 확인
+리크루팅은 이름, 연락처, 학번 같은 개인정보를 다루기 때문에 보관 기간을 정하고 자동으로 지우게 했습니다.
 
-```bash
-docker compose ps
-```
+| 대상 | 파기 시점 |
+|---|---|
+| 미제출자 · 불합격자 | 최종 결과 공개 후 3개월 (결과 확인 기간이 끝난 뒤) |
+| 합격자 | 해당 기수 활동 연도의 12월 31일 이후 |
 
-`db`, `backend` 두 컨테이너 모두 `Up`(또는 `Up (healthy)`) 상태면 정상입니다.
+- 매일 04:00 스케줄러가 보관 기간이 지난 지원서·첨부 파일·계정을 삭제
+- 지운 뒤에도 회차별 통계를 볼 수 있도록, 삭제 직전에 개인을 식별할 수 없는 집계만 스냅샷으로 남김 (스냅샷 생성과 삭제를 한 트랜잭션으로 묶어서 통계 없이 원본만 사라지는 일이 없게 함)
 
-### 4. 백엔드 로그 확인
+### 6. 동시 요청 처리
 
-```bash
-docker compose logs -f backend
-```
+- 같은 지원자의 지원서가 두 번 저장되지 않도록 DB 유니크 제약을 두고, 동시에 제출하면 "이미 지원함"으로 응답
+- 지원서가 들어온 뒤에는 문항·면접 시간 설정을 바꿀 수 없게 잠금
+- 통계 스냅샷은 회차 행에 락을 걸어 동시에 조회해도 한 번만 생성
 
-아래 로그가 보이면 정상적으로 뜬 것입니다.
+### 7. 요청 제한
 
-```text
-Started CauLikelionSpringApplication
-```
+- IP별 요청 횟수 제한 (전체 1분 200회, 로그인·계정·인증번호 확인 1분 60회, 인증번호 발송·알림 구독 신청 1분 5회)
+- 지원 파일 업로드 주소 발급은 지원자마다 최대 20회, 30초마다 1회씩 다시 사용 가능 (Bucket4j)
+- 이메일 인증번호는 5분 유효, 재발송은 60초 뒤부터, 5번 틀리면 무효
+- 비밀번호 해싱은 CPU를 많이 써서 동시에 실행되는 수를 제한
 
-### 5. DB 테이블 확인 (선택)
-
-```bash
-docker compose exec db mysql -u chunghaha -p
-```
-
-비밀번호 입력 후:
-
-```sql
-USE chunghaha;
-SHOW TABLES;
-```
-
-### 6. 종료
-
-```bash
-docker compose down
-```
-
-DB 데이터를 포함해 완전히 초기화하려면:
-
-```bash
-docker compose down -v
-```
-
-> `-v` 옵션은 MySQL 데이터가 저장된 볼륨까지 삭제합니다. 초기 설정을 처음부터 다시 검증할 때만 사용하세요.
-
-## 로컬(IDE)에서 직접 실행하고 싶은 경우
-
-매번 이미지를 리빌드하면 느리기 때문에, 평소 개발 중에는 DB만 도커로 띄우고 백엔드는 IntelliJ에서 `local` 프로필로 직접 실행하는 걸 추천합니다.
-
-```bash
-docker compose up db -d
-```
-
-이후 IntelliJ에서 `Active profiles: local`로 애플리케이션을 실행하면 `localhost:3306`(로컬 포트 충돌 시 `3307` 등으로 매핑)의 MySQL에 붙습니다.
-
-> IntelliJ Run Configuration이 `.env` 파일을 자동으로 읽지 않는 경우가 있습니다 (EnvFile 플러그인 미설정 등). 서버가 `AWS_S3_BUCKET` 등 필수 값을 못 찾는다는 에러(`PlaceholderResolutionException`)로 안 뜨면, Run Configuration에 EnvFile 플러그인이 `.env`를 가리키도록 설정돼 있는지 먼저 확인하세요.
+<br>
 
 ## 패키지 구조
 
-도메인 기준으로 분리되어 있으며, 각 도메인 내부는 `domain / repository / service / controller / dto` 계층으로 구성됩니다.
+도메인별로 패키지를 나누고, 각 도메인 안은 `controller / service / repository / domain / dto`로 구성했습니다.
 
 ```text
 com.example.cau_likelion_spring
- ├── global          # 공통 설정, 예외처리, JWT 필터, 파일 업로드(S3Uploader), BaseTimeEntity 등
- ├── organization     # Generation(기수), Part(파트)
- ├── intro            # 소개/랜딩페이지 콘텐츠 (Track, Curriculum, DesiredTalent, Faq, Activity, Indicator, Roadmap)
- ├── member           # Member, AllowedUserEmail, FcmToken
- ├── auth             # 로그인/인증 (구글 OAuth, JWT, RefreshToken)
- ├── project          # 프로젝트 게시
- ├── gallery
- │    ├── project      # 갤러리 - 프로젝트
- │    ├── history      # 갤러리 - 추억
- │    └── session      # 갤러리 - 세션
- ├── blog             # 외부 블로그 큐레이션
- ├── assignment       # 과제 관리 (운영진/아기사자 컨트롤러 분리)
- ├── attendance       # 출결 관리
- ├── mypage           # 마이페이지 (상벌점 계산 등 조회 전용 파사드)
- └── notification     # 모집 알림 신청, 이메일 발송
+ ├── global          # 공통 설정, 예외 처리, JWT, 요청 제한, 파일 업로드, 메일
+ ├── auth            # 구글 로그인, JWT 발급
+ ├── member          # 회원, 가입 허용 이메일, FCM 토큰
+ ├── organization    # 기수, 파트
+ ├── intro           # 소개·랜딩 페이지 콘텐츠
+ ├── project         # 프로젝트
+ ├── gallery         # 갤러리 (프로젝트 / 추억 / 세션)
+ ├── blog            # 블로그 큐레이션
+ ├── assignment      # 과제
+ ├── attendance      # 출결
+ ├── mypage          # 마이페이지 (상벌점 등)
+ ├── notification    # 모집 알림 구독, 메일 발송
+ └── recruitment     # 리크루팅
 ```
 
-## 이미지/파일 업로드
+<br>
 
-- `POST /api/files/{domain}`으로 업로드하며, `{domain}`은 `UploadDomain` enum 값(대문자, 예: `PROJECT`, `ROADMAP`, `ASSIGNMENT`)을 그대로 사용합니다.
-- 도메인별 허용 확장자/최대 용량은 `global/util/UploadDomain.java`에 정의되어 있습니다.
-- `PROJECT`, `HISTORY`, `SESSION`, `ACTIVITY`, `ROADMAP` 도메인의 `jpg/jpeg/png/webp` 이미지는 업로드 시 서버에서 자동으로 리사이징됩니다 (긴 변 1920px, 이미 그보다 작으면 원본 유지). 리사이징 로직은 `global/util/S3Uploader.java` 참고.
-- `ASSIGNMENT`(과제 첨부파일)는 리사이징 대상이 아니며 원본 그대로 업로드됩니다.
+## 로컬 실행
 
-## 배포 환경 참고사항
+```bash
+cp .env.example .env      # 값 채우기
+docker compose up -d --build
+```
 
-- 배포 대상 인스턴스는 AWS EC2 t3.micro(메모리 1GB)로, JVM 힙(`-Xmx300m`, `Dockerfile`)과 컨테이너 메모리 한도(`mem_limit: 700m`, `docker-compose.prod.yml`)를 명시적으로 제한해 nginx/OS가 쓸 메모리를 보호하고 있습니다.
-- EC2에 1GB 스왑을 추가로 구성해 메모리 부족 상황에서도 프로세스가 즉시 강제 종료되지 않도록 안전망을 두었습니다 (레포지토리 외부 설정, `/etc/fstab` 참고).
-- nginx `client_max_body_size`도 Spring의 `multipart` 설정(현재 22MB)보다 크거나 같게 맞춰야 합니다.
+환경변수, IDE에서 실행하는 방법, 배포 환경 참고사항은 [`docs/setup.md`](docs/setup.md)에 있습니다.
+API 문서는 서버 실행 후 `/swagger-ui/index.html`에서 볼 수 있습니다.
 
+<br>

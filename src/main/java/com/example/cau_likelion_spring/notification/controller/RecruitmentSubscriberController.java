@@ -1,5 +1,7 @@
 package com.example.cau_likelion_spring.notification.controller;
 
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import com.example.cau_likelion_spring.notification.dto.AvailablePartResponse;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentSubscribeRequest;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentSubscriberResponse;
@@ -65,12 +67,14 @@ public class RecruitmentSubscriberController {
 
     @Operation(summary = "모집 알림 구독자 목록 조회",
             description = "공고 발송 대상을 선택하기 위한 구독자 목록입니다. interestPartName을 넘기면 해당 이름의 관심 파트를 "
-                    + "선택한 구독자만 필터링합니다. ADMIN 권한이 필요합니다.")
+                    + "선택한 구독자만 필터링합니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 10개). ADMIN 권한이 필요합니다.")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @GetMapping
-    public ResponseEntity<List<RecruitmentSubscriberResponse>> getAll(
-            @Parameter(description = "필터링할 관심 파트 이름", example = "Backend") @RequestParam(required = false) String interestPartName) {
-        return ResponseEntity.ok(recruitmentSubscriberService.getAll(interestPartName));
+    public ResponseEntity<PageResponse<RecruitmentSubscriberResponse>> getAll(
+            @Parameter(description = "필터링할 관심 파트 이름", example = "Backend") @RequestParam(required = false) String interestPartName,
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(recruitmentSubscriberService.getAll(interestPartName, PageRequests.of(page, size)));
     }
 }

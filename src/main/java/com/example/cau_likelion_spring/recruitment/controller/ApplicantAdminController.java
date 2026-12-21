@@ -1,5 +1,7 @@
 package com.example.cau_likelion_spring.recruitment.controller;
 
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantSubmitStatus;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantDetailResponse;
 import com.example.cau_likelion_spring.recruitment.dto.ApplicantProfileResponse;
@@ -53,7 +55,7 @@ public class ApplicantAdminController {
             description = "회차에 가입한 지원자 전체를 가입 순으로 반환합니다 (지원서를 아직 내지 않은 계정 포함). "
                     + "roundId를 생략하면 현재 회차이고, 지난 회차 id를 넣으면 그 회차 지원자를 조회합니다(없는 회차면 404). "
                     + "지난 회차는 보관 기간이 지난 지원자가 파기되어 있을 수 있습니다"
-                    + "(불합격자·미제출자는 결과 확인 종료일 + 3개월, 합격자는 활동 연도 12월 31일까지 보관). "
+                    + "(불합격자·미제출자는 최종 결과 공개 일시 + 3개월, 합격자는 활동 연도 12월 31일까지 보관). "
                     + "이름·학번·학과·파트·이메일·전화번호·제출 상태·서류 결과·면접 결과를 함께 내려줍니다. "
                     + "제출 상태는 IN_PROGRESS(작성 중: 본인 확인 후 접수 마감 전까지 미제출, 제출 독려 대상), "
                     + "NOT_SUBMITTED(미제출: 마감 후에도 미제출), SUBMITTED(정상 제출), LATE_SUBMITTED(지각 제출: 마감 후 제출)입니다. "
@@ -64,10 +66,11 @@ public class ApplicantAdminController {
                     + "결과 필터(result)는 서류 탈락·서류 합격·최종 탈락·최종 합격 4가지이고, 서류 합격에는 최종 결과가 나온 지원자도 포함됩니다"
                     + "(미입력은 어느 값에도 해당하지 않음). "
                     + "예) ?submitStatus=SUBMITTED,LATE_SUBMITTED&roundPartId=2&result=DOCUMENT_PASS&keyword=홍길 "
+                    + "필터를 적용한 결과를 page·size로 나눠 응답합니다 (기본 1페이지, 10개). "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @GetMapping
-    public ResponseEntity<List<ApplicantSummaryResponse>> getApplicants(
+    public ResponseEntity<PageResponse<ApplicantSummaryResponse>> getApplicants(
             @Parameter(description = "제출 상태 (IN_PROGRESS, NOT_SUBMITTED, SUBMITTED, LATE_SUBMITTED)")
             @RequestParam(name = "submitStatus", required = false) List<ApplicantSubmitStatus> submitStatuses,
             @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
@@ -77,10 +80,14 @@ public class ApplicantAdminController {
             @RequestParam(name = "result", required = false) List<ApplicantResultFilter> results,
             @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
             @RequestParam(required = false) String keyword,
-            @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)") @RequestParam(required = false) Long roundId) {
+            @Parameter(description = "모집 회차 id (회차 목록 조회 API의 id, 생략하면 현재 회차)") @RequestParam(required = false) Long roundId,
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "10") int size) {
         ApplicantSearchCondition condition = new ApplicantSearchCondition(
                 submitStatuses, roundPartIds, results, keyword);
-        return ResponseEntity.ok(applicantAdminService.getApplicants(condition, roundId));
+        // 제출 상태를 조회 시점에 계산해 필터하므로, 전체를 필터한 뒤 요청한 페이지만 잘라 응답한다
+        return ResponseEntity.ok(PageResponse.of(applicantAdminService.getApplicants(condition, roundId),
+                PageRequests.of(page, size)));
     }
 
     @Operation(summary = "지원서 CSV 다운로드 (백오피스)",

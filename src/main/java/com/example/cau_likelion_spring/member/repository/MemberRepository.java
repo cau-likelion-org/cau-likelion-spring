@@ -2,6 +2,8 @@ package com.example.cau_likelion_spring.member.repository;
 
 import com.example.cau_likelion_spring.member.domain.Member;
 import com.example.cau_likelion_spring.member.domain.MemberRole;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -30,6 +32,6 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
             + "AND (:partId IS NULL OR p.id = :partId) "
             + "AND (:role IS NULL OR m.role = :role) "
             + "ORDER BY m.id")
-    List<Member> search(@Param("name") String name, @Param("generationNumber") Integer generationNumber,
-                         @Param("partId") Long partId, @Param("role") MemberRole role);
+    Page<Member> search(@Param("name") String name, @Param("generationNumber") Integer generationNumber,
+                         @Param("partId") Long partId, @Param("role") MemberRole role, Pageable pageable);
 }

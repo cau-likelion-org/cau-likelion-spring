@@ -8,6 +8,7 @@ import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryListRes
 import com.example.cau_likelion_spring.gallery.project.dto.ProjectGalleryUpdateRequest;
 import com.example.cau_likelion_spring.gallery.project.repository.ProjectGalleryImageRepository;
 import com.example.cau_likelion_spring.gallery.project.repository.ProjectGalleryRepository;
+import com.example.cau_likelion_spring.global.dto.PageResponse;
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
@@ -15,12 +16,13 @@ import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import com.example.cau_likelion_spring.project.domain.ProjectCategory;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -32,22 +34,20 @@ public class ProjectGalleryService {
     private final GenerationRepository generationRepository;
     private final S3Uploader s3Uploader;
 
-    public List<ProjectGalleryListResponse> getList(Integer generationNumber, ProjectCategory category) {
-        List<ProjectGallery> projectGalleries;
+    public PageResponse<ProjectGalleryListResponse> getList(Integer generationNumber, ProjectCategory category, Pageable pageable) {
+        Page<ProjectGallery> projectGalleries;
 
         if (generationNumber != null && category != null) {
-            projectGalleries = projectGalleryRepository.findByGeneration_NumberAndCategoryOrderByStartDateDescTitleAsc(generationNumber, category);
+            projectGalleries = projectGalleryRepository.findByGeneration_NumberAndCategoryOrderByStartDateDescTitleAsc(generationNumber, category, pageable);
         } else if (generationNumber != null) {
-            projectGalleries = projectGalleryRepository.findByGeneration_NumberOrderByStartDateDescTitleAsc(generationNumber);
+            projectGalleries = projectGalleryRepository.findByGeneration_NumberOrderByStartDateDescTitleAsc(generationNumber, pageable);
         } else if (category != null) {
-            projectGalleries = projectGalleryRepository.findByCategoryOrderByGeneration_NumberDescStartDateDescTitleAsc(category);
+            projectGalleries = projectGalleryRepository.findByCategoryOrderByGeneration_NumberDescStartDateDescTitleAsc(category, pageable);
         } else {
-            projectGalleries = projectGalleryRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc();
+            projectGalleries = projectGalleryRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc(pageable);
         }
 
-        return projectGalleries.stream()
-                .map(ProjectGalleryListResponse::from)
-                .toList();
+        return PageResponse.from(projectGalleries, ProjectGalleryListResponse::from);
     }
 
     public ProjectGalleryDetailResponse getDetail(Long id) {
@@ -85,26 +85,23 @@ public class ProjectGalleryService {
         projectGallery.update(generation, request.category(), request.title(), request.description(),
                 request.startDate(), request.endDate());
 
+        String oldThumbnailUrl = projectGallery.getThumbnailUrl();
+        List<String> oldImageUrls = getImageUrls(projectGallery);
+
         if (request.thumbnailUrl() != null) {
-            if (!request.thumbnailUrl().equals(projectGallery.getThumbnailUrl())) {
-                s3Uploader.deleteByUrl(projectGallery.getThumbnailUrl());
-            }
             projectGallery.updateThumbnail(request.thumbnailUrl());
         }
 
         List<String> imageUrls;
         if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
-            // 새 목록에 없는(=제거된) 이미지의 S3 파일만 삭제 - 그대로 유지되는 이미지의 URL을 지우면 안 되므로 차집합만 계산
-            Set<String> newImageUrls = Set.copyOf(request.imageUrls());
-            getImageUrls(projectGallery).stream()
-                    .filter(url -> !newImageUrls.contains(url))
-                    .forEach(s3Uploader::deleteByUrl);
             projectGalleryImageRepository.deleteAllByProjectGallery(projectGallery);
             imageUrls = request.imageUrls();
             saveImages(projectGallery, imageUrls);
         } else {
-            imageUrls = getImageUrls(projectGallery);
+            imageUrls = oldImageUrls;
         }
+
+        s3Uploader.deleteUnused(oldThumbnailUrl, oldImageUrls, projectGallery.getThumbnailUrl(), imageUrls);
 
         return ProjectGalleryDetailResponse.of(projectGallery, imageUrls);
     }

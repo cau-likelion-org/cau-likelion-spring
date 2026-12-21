@@ -1,5 +1,7 @@
 package com.example.cau_likelion_spring.notification.controller;
 
+import com.example.cau_likelion_spring.global.dto.PageResponse;
+import com.example.cau_likelion_spring.global.util.PageRequests;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentTextRequest;
 import com.example.cau_likelion_spring.notification.dto.RecruitmentTextResponse;
 import com.example.cau_likelion_spring.notification.service.RecruitmentTextService;
@@ -19,9 +21,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @Tag(name = "Recruitment", description = "모집 알림 API")
 @RestController
@@ -48,12 +49,14 @@ public class RecruitmentTextController {
     }
 
     @Operation(summary = "모집 공고 목록 조회",
-            description = "등록된 모집 공고 목록을 작성일시 내림차순으로 조회합니다. ADMIN 권한이 필요합니다.")
+            description = "등록된 모집 공고 목록을 작성일시 내림차순으로 조회합니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 10개). ADMIN 권한이 필요합니다.")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @GetMapping
-    public ResponseEntity<List<RecruitmentTextResponse>> getAll() {
-        return ResponseEntity.ok(recruitmentTextService.getAll());
+    public ResponseEntity<PageResponse<RecruitmentTextResponse>> getAll(
+            @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(recruitmentTextService.getAll(PageRequests.of(page, size)));
     }
 
     @Operation(summary = "모집 공고 단건 조회", description = "공고 ID로 상세 정보를 조회합니다. ADMIN 권한이 필요합니다.")

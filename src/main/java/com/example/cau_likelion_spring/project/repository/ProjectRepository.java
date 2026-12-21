@@ -2,16 +2,15 @@ package com.example.cau_likelion_spring.project.repository;
 
 import com.example.cau_likelion_spring.project.domain.Project;
 import com.example.cau_likelion_spring.project.domain.ProjectCategory;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List;
 
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
-    List<Project> findByGeneration_IdAndCategory(Long generationId, ProjectCategory category, Sort sort);
+    Page<Project> findByGeneration_IdAndCategory(Long generationId, ProjectCategory category, Pageable pageable);
 
-    List<Project> findByGeneration_Id(Long generationId, Sort sort);
+    Page<Project> findByGeneration_Id(Long generationId, Pageable pageable);
 
-    List<Project> findByCategory(ProjectCategory category, Sort sort);
+    Page<Project> findByCategory(ProjectCategory category, Pageable pageable);
 }

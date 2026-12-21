@@ -56,7 +56,7 @@ public class RecruitmentSubscriberController {
 
     @Operation(summary = "신청자 관심파트 목록 조회",
             description = "구독자 목록 필터 드롭다운 구성용입니다. 현재 신청자들이 실제로 선택한 관심 파트 이름만 "
-                    + "중복 없이 반환하며, 신청자 명단이 바뀌면(신규 신청, 매년 3/1 초기화 등) 결과도 같이 바뀝니다. "
+                    + "중복 없이 반환하며, 신청자 명단이 바뀌면(신규 신청, 최종 결과 발표일 이후 초기화 등) 결과도 같이 바뀝니다. "
                     + "ADMIN 권한이 필요합니다.")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")

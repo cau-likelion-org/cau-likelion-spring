@@ -9,7 +9,7 @@
 
 ## 아키텍처
 
-![아키텍처](docs/images/architecture.png)
+<img width="1600" height="1040" alt="architecture" src="https://github.com/user-attachments/assets/baee319b-fa10-4a88-a48d-a399e8429f1f" />
 
 - `main`에 push하면 GitHub Actions가 빌드해서 Docker 이미지를 GHCR에 올리고, EC2는 그 이미지를 받아 컨테이너만 교체합니다.
 - 요청은 Elastic IP → nginx(HTTPS) → Spring Boot 순서로 들어오고, 데이터는 RDS(MySQL), 파일은 S3, 컨테이너 로그는 CloudWatch Logs에 저장됩니다.

@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,6 +55,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ApplicantAdminService {
+
+    private static final Comparator<ApplicantSummaryResponse> LIST_ORDER = Comparator
+            .comparing(ApplicantSummaryResponse::submittedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(ApplicantSummaryResponse::applicantId, Comparator.reverseOrder());
 
     private final ApplicantRepository applicantRepository;
     private final ApplicationRepository applicationRepository;
@@ -228,7 +233,10 @@ public class ApplicantAdminService {
                 .toList();
     }
 
-    /** 회차의 지원자 중 조건에 맞는 지원자 (가입 순, roundId가 없으면 현재 회차) */
+    /**
+     * 회차의 지원자 중 조건에 맞는 지원자 (roundId가 없으면 현재 회차).
+     * 제출한 지원자(지각 제출 포함)를 제출 일시 최신순으로 먼저, 제출하지 않은 계정(작성 중·미제출)을 그 아래 가입 최신순으로 둔다.
+     */
     public List<ApplicantSummaryResponse> getApplicants(ApplicantSearchCondition condition, Long roundId) {
         Round round = currentRoundFinder.findOrCurrent(roundId);
         LocalDateTime now = LocalDateTime.now();
@@ -251,6 +259,7 @@ public class ApplicantAdminService {
                     return ApplicantSummaryResponse.of(applicant, application, result, round.getApplyPeriod().getEndAt(), now);
                 })
                 .filter(condition::matches)
+                .sorted(LIST_ORDER)
                 .toList();
     }
 }

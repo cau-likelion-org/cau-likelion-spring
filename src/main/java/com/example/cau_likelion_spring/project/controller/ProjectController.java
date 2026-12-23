@@ -42,7 +42,7 @@ public class ProjectController {
     }
 
     @Operation(summary = "프로젝트 목록 조회",
-            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 생성일 기준 내림차순으로 정렬됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
+            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순으로 정렬됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @GetMapping
     public ResponseEntity<PageResponse<ProjectResponse>> getAll(

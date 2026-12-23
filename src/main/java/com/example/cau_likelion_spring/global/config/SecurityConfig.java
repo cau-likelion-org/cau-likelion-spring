@@ -109,6 +109,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/admin/desired-talents").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/admin/curriculums").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/admin/roadmap").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/landing/projects").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/generations").permitAll()
                         .anyRequest().hasAnyRole(MEMBER_ROLES)
                 )

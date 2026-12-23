@@ -47,7 +47,7 @@ class ResultAdminServiceInterviewInfoTest {
     private ResultAdminService service;
 
     @Test
-    void 서류_합격자만_가입_순으로_고른_면접_시간과_확정_일정을_함께_반환한다() {
+    void 서류_합격자만_제출_일시_최신순으로_고른_면접_시간과_확정_일정을_함께_반환한다() {
         Round round = Round.builder().build();
         round.updateInterviewTimeSetting(LocalDate.of(2027, 3, 14), LocalDate.of(2027, 3, 15),
                 LocalTime.of(10, 0), LocalTime.of(18, 0), 2);
@@ -56,9 +56,10 @@ class ResultAdminServiceInterviewInfoTest {
         Applicant first = applicant(1L);
         Applicant second = applicant(2L);
         Applicant failed = applicant(3L);
-        Application firstApp = application(10L, first, backend);
-        Application secondApp = application(20L, second, backend);
-        Application failedApp = application(30L, failed, backend);
+        // 가입은 first가 먼저지만 제출은 first가 나중 → 제출 일시 최신순이면 first가 앞
+        Application firstApp = application(10L, first, backend, LocalDateTime.of(2027, 3, 2, 12, 0));
+        Application secondApp = application(20L, second, backend, LocalDateTime.of(2027, 3, 1, 12, 0));
+        Application failedApp = application(30L, failed, backend, LocalDateTime.of(2027, 3, 3, 12, 0));
 
         Result secondResult = result(secondApp, ApplicationResult.PASS); // 일정 미입력
         Result firstResult = result(firstApp, ApplicationResult.PASS);
@@ -76,7 +77,7 @@ class ResultAdminServiceInterviewInfoTest {
 
         List<InterviewInfoResponse> response = service.getInterviewInfos(null);
 
-        // 서류 불합격자 제외, 가입 순
+        // 서류 불합격자 제외, 제출 일시 최신순
         assertThat(response).extracting(InterviewInfoResponse::applicationId).containsExactly(10L, 20L);
 
         InterviewInfoResponse firstInfo = response.get(0);
@@ -124,8 +125,8 @@ class ResultAdminServiceInterviewInfoTest {
         return applicant;
     }
 
-    private Application application(Long id, Applicant applicant, RoundPart roundPart) {
-        Application application = Application.builder().applicant(applicant).roundPart(roundPart).build();
+    private Application application(Long id, Applicant applicant, RoundPart roundPart, LocalDateTime submitAt) {
+        Application application = Application.builder().applicant(applicant).roundPart(roundPart).submitAt(submitAt).build();
         ReflectionTestUtils.setField(application, "id", id);
         return application;
     }

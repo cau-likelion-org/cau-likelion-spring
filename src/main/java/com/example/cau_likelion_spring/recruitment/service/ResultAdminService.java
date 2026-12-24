@@ -156,7 +156,7 @@ public class ResultAdminService {
 
     /**
      * 면접 정보 입력 화면용: 서류 합격자 전원의 고른 면접 가능 시간과 확정 면접 일정 (roundId가 없으면 현재 회차).
-     * 순서는 지원자 목록과 같은 가입 순이다. 테이블별로 한 번씩만 조회해 메모리에서 합친다.
+     * 순서는 지원자 목록과 같이 제출 일시 최신순이다. 테이블별로 한 번씩만 조회해 메모리에서 합친다.
      */
     @Transactional(readOnly = true)
     public List<InterviewInfoResponse> getInterviewInfos(Long roundId) {
@@ -174,7 +174,9 @@ public class ResultAdminService {
 
         return resultRepository.findAllByApplicationIn(applications).stream()
                 .filter(Result::isDocumentPassed)
-                .sorted(Comparator.comparing(result -> result.getApplicant().getId()))
+                .sorted(Comparator.comparing((Result result) -> result.getApplication().getSubmitAt(),
+                                Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(result -> result.getApplicant().getId(), Comparator.reverseOrder()))
                 .map(result -> InterviewInfoResponse.of(result, InterviewTimesByDateResponse.groupByDate(
                         pickedByApplicantId.getOrDefault(result.getApplicant().getId(), List.of()),
                         setting.getSlotHours(), setting.getDailyEndTime())))

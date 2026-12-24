@@ -53,7 +53,7 @@ class ApplicantAdminServiceTest {
     private ApplicantAdminService service;
 
     @Test
-    void 작성_중_정상_제출_지각_제출_지원자를_가입_순으로_결과와_함께_반환한다() {
+    void 제출한_지원자를_제출_일시_최신순으로_먼저_작성_중_계정을_그_아래에_결과와_함께_반환한다() {
         Round round = Round.builder().applyEndAt(DEADLINE).build();
         RoundPart backend = RoundPart.builder().round(round).part("백엔드").headCount(10).build();
         Applicant notSubmitted = applicant(1L, round, "작성중");
@@ -73,25 +73,37 @@ class ApplicantAdminServiceTest {
 
         List<ApplicantSummaryResponse> response = service.getApplicants(NO_FILTER, null);
 
-        assertThat(response).extracting(ApplicantSummaryResponse::name).containsExactly("작성중", "정시", "지각");
+        assertThat(response).extracting(ApplicantSummaryResponse::name).containsExactly("지각", "정시", "작성중");
         assertThat(response).extracting(ApplicantSummaryResponse::submitStatus).containsExactly(
-                ApplicantSubmitStatus.IN_PROGRESS, ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.LATE_SUBMITTED);
+                ApplicantSubmitStatus.LATE_SUBMITTED, ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.IN_PROGRESS);
 
-        ApplicantSummaryResponse first = response.get(0);
-        assertThat(first.applicationId()).isNull();
-        assertThat(first.studentNumber()).isNull();
-        assertThat(first.part()).isNull();
-        assertThat(first.email()).isEqualTo("1@cau.ac.kr");
-        assertThat(first.documentResult()).isNull();
+        assertThat(response.get(0).documentResult()).isNull();
 
-        ApplicantSummaryResponse second = response.get(1);
-        assertThat(second.applicationId()).isEqualTo(20L);
-        assertThat(second.studentNumber()).isEqualTo("20240002");
-        assertThat(second.part()).isEqualTo("백엔드");
-        assertThat(second.documentResult()).isEqualTo(ApplicationResult.PASS);
-        assertThat(second.finalResult()).isEqualTo(ApplicationResult.FAIL);
+        ApplicantSummaryResponse onTimeSummary = response.get(1);
+        assertThat(onTimeSummary.applicationId()).isEqualTo(20L);
+        assertThat(onTimeSummary.studentNumber()).isEqualTo("20240002");
+        assertThat(onTimeSummary.part()).isEqualTo("백엔드");
+        assertThat(onTimeSummary.documentResult()).isEqualTo(ApplicationResult.PASS);
+        assertThat(onTimeSummary.finalResult()).isEqualTo(ApplicationResult.FAIL);
 
-        assertThat(response.get(2).documentResult()).isNull();
+        ApplicantSummaryResponse inProgressSummary = response.get(2);
+        assertThat(inProgressSummary.applicationId()).isNull();
+        assertThat(inProgressSummary.studentNumber()).isNull();
+        assertThat(inProgressSummary.part()).isNull();
+        assertThat(inProgressSummary.email()).isEqualTo("1@cau.ac.kr");
+        assertThat(inProgressSummary.documentResult()).isNull();
+    }
+
+    @Test
+    void 제출하지_않은_계정끼리는_가입_최신순이다() {
+        Round round = Round.builder().applyEndAt(DEADLINE).build();
+        given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
+        given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(
+                List.of(applicant(1L, round, "먼저 가입"), applicant(2L, round, "나중 가입")));
+        given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of());
+
+        assertThat(service.getApplicants(NO_FILTER, null)).extracting(ApplicantSummaryResponse::name)
+                .containsExactly("나중 가입", "먼저 가입");
     }
 
     @Test
@@ -149,7 +161,7 @@ class ApplicantAdminServiceTest {
 
         ApplicantSearchCondition condition = new ApplicantSearchCondition(null, List.of(5L), null, null);
 
-        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각", "정시");
     }
 
     @Test
@@ -158,7 +170,7 @@ class ApplicantAdminServiceTest {
 
         assertThat(service.getApplicants(keyword(" 작성 "), null)).extracting(ApplicantSummaryResponse::name).containsExactly("작성중");
         assertThat(service.getApplicants(keyword("20240003"), null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각");
-        assertThat(service.getApplicants(keyword("2024000"), null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시", "지각");
+        assertThat(service.getApplicants(keyword("2024000"), null)).extracting(ApplicantSummaryResponse::name).containsExactly("지각", "정시");
     }
 
     @Test
@@ -169,6 +181,32 @@ class ApplicantAdminServiceTest {
                 null, null, List.of(ApplicantResultFilter.FINAL_PASS, ApplicantResultFilter.FINAL_FAIL), null);
 
         assertThat(service.getApplicants(condition, null)).isEmpty();
+    }
+
+    @Test
+    void 면접_결과_미입력은_서류_합격자_중_면접_결과가_없는_지원자만_거른다() {
+        givenThreeApplicants(); // 정시: 서류 합격, 면접 결과 미입력
+
+        ApplicantSearchCondition condition = new ApplicantSearchCondition(
+                null, null, List.of(ApplicantResultFilter.FINAL_NOT_ENTERED), null);
+
+        assertThat(service.getApplicants(condition, null)).extracting(ApplicantSummaryResponse::name).containsExactly("정시");
+    }
+
+    @Test
+    void 서류_결과_미입력은_제출_상태와_함께_쓰면_제출자_중_결과가_없는_지원자만_남는다() {
+        givenThreeApplicants(); // 작성중: 지원서 없음, 지각: 결과 없음
+
+        ApplicantSearchCondition notEnteredOnly = new ApplicantSearchCondition(
+                null, null, List.of(ApplicantResultFilter.DOCUMENT_NOT_ENTERED), null);
+        ApplicantSearchCondition submittedAndNotEntered = new ApplicantSearchCondition(
+                List.of(ApplicantSubmitStatus.SUBMITTED, ApplicantSubmitStatus.LATE_SUBMITTED),
+                null, List.of(ApplicantResultFilter.DOCUMENT_NOT_ENTERED), null);
+
+        assertThat(service.getApplicants(notEnteredOnly, null)).extracting(ApplicantSummaryResponse::name)
+                .containsExactly("지각", "작성중");
+        assertThat(service.getApplicants(submittedAndNotEntered, null)).extracting(ApplicantSummaryResponse::name)
+                .containsExactly("지각");
     }
 
     private ApplicantSearchCondition keyword(String keyword) {

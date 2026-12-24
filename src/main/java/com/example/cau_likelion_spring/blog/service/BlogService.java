@@ -12,7 +12,6 @@ import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -50,7 +49,7 @@ public class BlogService {
         return BlogResponse.of(blog);
     }
 
-    public PageResponse<BlogResponse> getAll(Long generationId, BlogCategory category, Pageable pageable) {
+    public PageResponse<BlogResponse> getAll(Long generationId, BlogCategory category, String keyword, Pageable pageable) {
         // 원문 작성일 최신순. 스크래핑으로 작성일을 못 찾은 글(null)은 목록 맨 뒤로,
         // 같은 작성일끼리는 제목 가나다순, 제목까지 같으면 업로드일(createdAt) 최신순으로 보조 정렬한다.
         Sort sort = Sort.by(
@@ -59,18 +58,8 @@ public class BlogService {
                 Sort.Order.desc("createdAt"));
         Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
 
-        Page<Blog> blogs;
-        if (generationId != null && category != null) {
-            blogs = blogRepository.findByGeneration_IdAndCategory(generationId, category, sortedPageable);
-        } else if (generationId != null) {
-            blogs = blogRepository.findByGeneration_Id(generationId, sortedPageable);
-        } else if (category != null) {
-            blogs = blogRepository.findByCategory(category, sortedPageable);
-        } else {
-            blogs = blogRepository.findAll(sortedPageable);
-        }
-
-        return PageResponse.from(blogs, BlogResponse::of);
+        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.strip() : null;
+        return PageResponse.from(blogRepository.search(generationId, category, normalizedKeyword, sortedPageable), BlogResponse::of);
     }
 
     public BlogResponse getById(Long id) {

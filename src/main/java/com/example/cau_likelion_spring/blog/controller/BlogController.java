@@ -42,7 +42,7 @@ public class BlogController {
     }
 
     @Operation(summary = "블로그 목록 조회",
-            description = "블로그 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 원문 작성일(publishedDate) 기준 내림차순으로 정렬됩니다. "
+            description = "블로그 목록을 조회합니다. 기수/카테고리로 필터링하고 keyword로 제목 또는 작성자를 검색할 수 있으며(포함 검색, 대소문자 무시), 원문 작성일(publishedDate) 기준 내림차순으로 정렬됩니다. "
                     + "작성일을 찾지 못한 글은 목록 마지막에 표시되고, 같은 작성일끼리는 제목 가나다순입니다. "
                     + "카드 클릭 시에는 응답의 url 필드로 원문 페이지에 바로 이동시키면 됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
     @ApiResponse(responseCode = "200", description = "조회 성공")
@@ -50,9 +50,10 @@ public class BlogController {
     public ResponseEntity<PageResponse<BlogResponse>> getAll(
             @Parameter(description = "기수 ID로 필터링") @RequestParam(required = false) Long generationId,
             @Parameter(description = "카테고리로 필터링") @RequestParam(required = false) BlogCategory category,
+            @Parameter(description = "제목 또는 작성자 검색어 (포함 검색)") @RequestParam(required = false) String keyword,
             @Parameter(description = "페이지 번호 (1부터)") @RequestParam(defaultValue = "1") int page,
             @Parameter(description = "한 페이지 항목 수 (최대 100)") @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(blogService.getAll(generationId, category, PageRequests.of(page, size)));
+        return ResponseEntity.ok(blogService.getAll(generationId, category, keyword, PageRequests.of(page, size)));
     }
 
     @Operation(summary = "블로그 단건 조회", description = "블로그 ID로 상세 정보를 조회합니다.")

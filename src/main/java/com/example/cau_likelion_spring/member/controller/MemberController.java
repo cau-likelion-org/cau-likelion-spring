@@ -107,7 +107,7 @@ public class MemberController {
 
     @Operation(summary = "구성원 정보 수정",
             description = "관리자가 특정 구성원의 이름/로그인 이메일/역할/파트 정보를 수정합니다. 기수는 파트에 종속된 값이라 별도로 지정할 수 없고, "
-                    + "파트를 다른 기수 소속 파트로 바꾸면 기수도 함께 바뀝니다. ADMIN 권한이 필요합니다.")
+                    + "파트를 다른 기수 소속 파트로 바꾸면 기수도 함께 바뀝니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
             @ApiResponse(responseCode = "400", description = "요청값 검증 실패"),
@@ -127,7 +127,7 @@ public class MemberController {
             description = "관리자가 특정 구성원을 완전히 삭제합니다. 과제 제출/평가 이력, 개별 마감일, 출결 기록, FCM/리프레시 토큰까지 "
                     + "함께 삭제되며, 되돌릴 수 없습니다. 이 구성원이 평가자였던 다른 구성원의 제출 이력은 삭제되지 않고, 평가자 이름은 "
                     + "평가 시점 스냅샷으로 그대로 유지된 채 평가자 참조만 비워집니다. PRESIDENT/ADMIN 권한의 구성원은 삭제할 수 없습니다. "
-                    + "ADMIN 권한이 필요합니다.")
+                    + "ADMIN/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 성공"),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음, 또는 PRESIDENT/ADMIN 권한의 구성원은 삭제 불가"),

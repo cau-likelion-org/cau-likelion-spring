@@ -27,7 +27,7 @@ public class ProjectController {
 
     private final ProjectService projectService;
 
-    @Operation(summary = "프로젝트 생성", description = "새로운 프로젝트를 이미지/링크/멤버 정보와 함께 생성합니다. ADMIN, STAFF 권한이 필요합니다. "
+    @Operation(summary = "프로젝트 생성", description = "새로운 프로젝트를 이미지/링크/멤버 정보와 함께 생성합니다. ADMIN/STAFF/PRESIDENT 권한이 필요합니다. "
             + "banner는 프로젝트 하이라이트에 노출되는 텍스트 캡션이며(선택), images는 POST /api/files/PROJECT로 미리 업로드해 받은 URL을 담아 보냅니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "생성 성공"),
@@ -42,7 +42,7 @@ public class ProjectController {
     }
 
     @Operation(summary = "프로젝트 목록 조회",
-            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 기수 내림차순 -> 시작일 내림차순 -> 이름(title) 오름차순으로 정렬됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
+            description = "프로젝트 목록을 조회합니다. 기수/카테고리로 필터링할 수 있으며, 기수 내림차순 → 시작일 내림차순 → 제목 오름차순으로 정렬됩니다. 결과는 page·size로 나눠 응답합니다 (기본 1페이지, 20개).")
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @GetMapping
     public ResponseEntity<PageResponse<ProjectResponse>> getAll(
@@ -66,7 +66,7 @@ public class ProjectController {
 
     @Operation(summary = "프로젝트 수정", description = "프로젝트 정보를 수정합니다. 링크/멤버/이미지는 요청 내용으로 전체 대체됩니다. "
             + "images에 기존에 유지할 이미지의 URL과 새로 추가한 이미지의 URL(POST /api/files/PROJECT로 미리 업로드)을 함께 담아 보내면 그 목록으로 전체 교체됩니다. "
-            + "ADMIN, STAFF 권한이 필요합니다.")
+            + "ADMIN/STAFF/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
             @ApiResponse(responseCode = "400", description = "요청값 검증 실패"),
@@ -81,7 +81,7 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.update(id, request));
     }
 
-    @Operation(summary = "프로젝트 삭제", description = "프로젝트와 연관된 이미지/링크/멤버를 함께 삭제합니다. ADMIN, STAFF 권한이 필요합니다.")
+    @Operation(summary = "프로젝트 삭제", description = "프로젝트와 연관된 이미지/링크/멤버를 함께 삭제합니다. ADMIN/STAFF/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 성공"),
             @ApiResponse(responseCode = "403", description = "권한 없음"),

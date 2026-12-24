@@ -27,7 +27,7 @@ public class BlogController {
     private final BlogService blogService;
 
     @Operation(summary = "블로그 생성",
-            description = "기수/작성자/URL/카테고리를 입력받아 생성합니다. 제목·썸네일·요약은 URL을 스크래핑해서 채워집니다. ADMIN 권한이 필요합니다.")
+            description = "기수/작성자/URL/카테고리를 입력받아 생성합니다. 제목·썸네일·요약은 URL을 스크래핑해서 채워집니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "생성 성공"),
             @ApiResponse(responseCode = "400", description = "요청값 검증 실패 또는 유효하지 않은 URL"),
@@ -68,7 +68,7 @@ public class BlogController {
     }
 
     @Operation(summary = "블로그 수정",
-            description = "블로그 정보를 수정합니다. 제목·썸네일·요약은 URL을 다시 스크래핑해서 갱신됩니다. ADMIN 권한이 필요합니다.")
+            description = "블로그 정보를 수정합니다. 제목·썸네일·요약은 URL을 다시 스크래핑해서 갱신됩니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
             @ApiResponse(responseCode = "400", description = "요청값 검증 실패 또는 유효하지 않은 URL"),
@@ -84,7 +84,7 @@ public class BlogController {
         return ResponseEntity.ok(blogService.update(id, request));
     }
 
-    @Operation(summary = "블로그 삭제", description = "블로그를 삭제합니다. ADMIN 권한이 필요합니다.")
+    @Operation(summary = "블로그 삭제", description = "블로그를 삭제합니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 성공"),
             @ApiResponse(responseCode = "403", description = "권한 없음"),

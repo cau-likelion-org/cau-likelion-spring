@@ -30,14 +30,14 @@ public record InterviewInfoPageResponse(
         @Schema(description = "다음 페이지가 있는지 여부", example = "true")
         boolean hasNext,
 
-        @Schema(description = "확정 면접 일시를 아직 입력하지 않은 서류 합격자 수 (장소는 선택이라 기준에서 제외)", example = "3")
+        @Schema(description = "확정 면접 일시나 장소를 아직 입력하지 않은 서류 합격자 수 (결과 공개 조건과 같은 기준: 일시·장소가 모두 있어야 입력)", example = "3")
         long notEnteredCount
 ) {
 
     public static InterviewInfoPageResponse of(List<InterviewInfoResponse> all, Pageable pageable) {
         PageResponse<InterviewInfoResponse> page = PageResponse.of(all, pageable);
         long notEnteredCount = all.stream()
-                .filter(info -> info.fixedInterviewDate() == null)
+                .filter(info -> info.fixedInterviewDate() == null || info.fixedInterviewSpot() == null)
                 .count();
         return new InterviewInfoPageResponse(page.content(), page.page(), page.size(),
                 page.totalElements(), page.totalPages(), page.hasNext(), notEnteredCount);

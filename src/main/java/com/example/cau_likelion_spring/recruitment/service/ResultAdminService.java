@@ -2,6 +2,7 @@ package com.example.cau_likelion_spring.recruitment.service;
 
 import com.example.cau_likelion_spring.global.exception.CustomException;
 import com.example.cau_likelion_spring.global.exception.ErrorCode;
+import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.ApplicantInterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
@@ -20,6 +21,7 @@ import com.example.cau_likelion_spring.recruitment.dto.InterviewScheduleResponse
 import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse.TimeSlot;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantInterviewTimeRepository;
+import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ResultRepository;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +59,7 @@ public class ResultAdminService {
     private final ApplicationRepository applicationRepository;
     private final ResultRepository resultRepository;
     private final ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
+    private final ApplicantRepository applicantRepository;
 
     /** 요청한 지원서들의 서류 결과를 한 번에 저장한다. 하나라도 잘못된 id가 있으면 아무것도 저장하지 않는다 */
     @Transactional
@@ -171,13 +174,17 @@ public class ResultAdminService {
                 .collect(Collectors.groupingBy(picked -> picked.getApplicant().getId(),
                         Collectors.mapping(ApplicantInterviewTime::getInterviewTime, Collectors.toList())));
         InterviewTimeSetting setting = round.getInterviewTimeSetting();
+        // 이름은 회차 지원자를 한 번에 조회해서 붙인다 (결과마다 지원자를 따로 조회하지 않게)
+        Map<Long, String> nameByApplicantId = applicantRepository.findAllByRoundOrderByIdAsc(round).stream()
+                .collect(Collectors.toMap(Applicant::getId, Applicant::getName));
 
         return resultRepository.findAllByApplicationIn(applications).stream()
                 .filter(Result::isDocumentPassed)
                 .sorted(Comparator.comparing((Result result) -> result.getApplication().getSubmitAt(),
                                 Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(result -> result.getApplicant().getId(), Comparator.reverseOrder()))
-                .map(result -> InterviewInfoResponse.of(result, InterviewTimesByDateResponse.groupByDate(
+                .map(result -> InterviewInfoResponse.of(result, nameByApplicantId.get(result.getApplicant().getId()),
+                        InterviewTimesByDateResponse.groupByDate(
                         pickedByApplicantId.getOrDefault(result.getApplicant().getId(), List.of()),
                         setting.getSlotHours(), setting.getDailyEndTime())))
                 .toList();

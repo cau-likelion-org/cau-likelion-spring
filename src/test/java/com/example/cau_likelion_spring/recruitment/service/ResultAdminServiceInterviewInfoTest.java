@@ -11,6 +11,7 @@ import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewInfoResponse;
 import com.example.cau_likelion_spring.recruitment.dto.InterviewTimesByDateResponse;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantInterviewTimeRepository;
+import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ResultRepository;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,8 @@ class ResultAdminServiceInterviewInfoTest {
     private ResultRepository resultRepository;
     @Mock
     private ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
+    @Mock
+    private ApplicantRepository applicantRepository;
 
     @InjectMocks
     private ResultAdminService service;
@@ -72,6 +75,7 @@ class ResultAdminServiceInterviewInfoTest {
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(firstApp, secondApp, failedApp));
         given(resultRepository.findAllByApplicationIn(any())).willReturn(List.of(secondResult, failedResult, firstResult));
+        given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(first, second, failed));
         given(applicantInterviewTimeRepository.findAllByInterviewTime_Round(round)).willReturn(List.of(
                 picked(first, day2), picked(first, day1), picked(failed, day1)));
 
@@ -83,6 +87,8 @@ class ResultAdminServiceInterviewInfoTest {
         InterviewInfoResponse firstInfo = response.get(0);
         assertThat(firstInfo.fixedInterviewDate()).isEqualTo(LocalDateTime.of(2027, 3, 14, 10, 30));
         assertThat(firstInfo.fixedInterviewSpot()).isEqualTo("310관 728호");
+        assertThat(firstInfo.name()).isEqualTo("지원자1");
+        assertThat(firstInfo.part()).isEqualTo("백엔드");
         // 지원자 상세와 같은 형태: 날짜 순으로 묶고, 칸 끝 시각 = 시작 + 2시간
         assertThat(firstInfo.interviewTimes()).extracting(InterviewTimesByDateResponse::getDate)
                 .containsExactly(LocalDate.of(2027, 3, 14), LocalDate.of(2027, 3, 15));

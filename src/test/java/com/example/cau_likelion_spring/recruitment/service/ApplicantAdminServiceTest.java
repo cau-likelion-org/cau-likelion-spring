@@ -65,6 +65,7 @@ class ApplicantAdminServiceTest {
                 .application(onTimeApplication).applicant(onTime)
                 .documentResult(ApplicationResult.PASS).finalResult(ApplicationResult.FAIL)
                 .build();
+        onTimeResult.changeInterviewSchedule(LocalDateTime.of(2027, 3, 14, 10, 30), "310관 728호");
 
         given(currentRoundFinder.findOrCurrent(null)).willReturn(round);
         given(applicantRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(notSubmitted, onTime, late));
@@ -85,6 +86,8 @@ class ApplicantAdminServiceTest {
         assertThat(onTimeSummary.part()).isEqualTo("백엔드");
         assertThat(onTimeSummary.documentResult()).isEqualTo(ApplicationResult.PASS);
         assertThat(onTimeSummary.finalResult()).isEqualTo(ApplicationResult.FAIL);
+        assertThat(onTimeSummary.fixedInterviewDate()).isEqualTo(LocalDateTime.of(2027, 3, 14, 10, 30));
+        assertThat(onTimeSummary.fixedInterviewSpot()).isEqualTo("310관 728호");
 
         ApplicantSummaryResponse inProgressSummary = response.get(2);
         assertThat(inProgressSummary.applicationId()).isNull();
@@ -92,6 +95,8 @@ class ApplicantAdminServiceTest {
         assertThat(inProgressSummary.part()).isNull();
         assertThat(inProgressSummary.email()).isEqualTo("1@cau.ac.kr");
         assertThat(inProgressSummary.documentResult()).isNull();
+        assertThat(inProgressSummary.fixedInterviewDate()).isNull();
+        assertThat(inProgressSummary.fixedInterviewSpot()).isNull();
     }
 
     @Test

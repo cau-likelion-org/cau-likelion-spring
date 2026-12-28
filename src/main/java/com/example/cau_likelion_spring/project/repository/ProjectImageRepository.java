@@ -12,5 +12,7 @@ public interface ProjectImageRepository extends JpaRepository<ProjectImage, Long
 
     List<ProjectImage> findAllByProjectIn(List<Project> projects);
 
+    List<ProjectImage> findAllByProjectInAndIsMainTrue(List<Project> projects);
+
     void deleteAllByProject(Project project);
 }

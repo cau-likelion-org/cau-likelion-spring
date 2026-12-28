@@ -23,7 +23,7 @@ public class GenerationController {
 
     private final GenerationService generationService;
 
-    @Operation(summary = "기수 생성", description = "기수 번호, 활동 년도, 파트명 리스트를 받아 기수와 파트를 한 번에 생성합니다. ADMIN 권한이 필요합니다.")
+    @Operation(summary = "기수 생성", description = "기수 번호, 활동 년도, 파트명 리스트를 받아 기수와 파트를 한 번에 생성합니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PostMapping
     public ResponseEntity<GenerationListResponseDto> createGeneration(
@@ -37,7 +37,7 @@ public class GenerationController {
         return ResponseEntity.ok(generationService.getGenerationList());
     }
 
-    @Operation(summary = "현재 기수 전환", description = "해당 id의 기수를 현재 활동 기수(status=IN_ACTIVITY)로 전환합니다. 기존에 활동 중이던 기수가 있다면 활동 후(status=AFTER_ACTIVITY) 상태로 바뀝니다. ADMIN 권한이 필요합니다.")
+    @Operation(summary = "현재 기수 전환", description = "해당 id의 기수를 현재 활동 기수(status=IN_ACTIVITY)로 전환합니다. 기존에 활동 중이던 기수가 있다면 활동 후(status=AFTER_ACTIVITY) 상태로 바뀝니다. ADMIN/PRESIDENT 권한이 필요합니다.")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRESIDENT')")
     @PatchMapping("/{id}/current")
     public ResponseEntity<Void> changeCurrentGeneration(

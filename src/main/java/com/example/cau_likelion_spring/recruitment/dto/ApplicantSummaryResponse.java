@@ -55,7 +55,13 @@ public record ApplicantSummaryResponse(
         ApplicationResult documentResult,
 
         @Schema(description = "면접 결과 (PASS/FAIL, 미입력이면 null)", example = "FAIL")
-        ApplicationResult finalResult
+        ApplicationResult finalResult,
+
+        @Schema(description = "확정 면접 일시 (미입력이면 null)", example = "2027-03-14T15:30:00")
+        LocalDateTime fixedInterviewDate,
+
+        @Schema(description = "확정 면접 장소 (미입력이면 null)", example = "310관 728호")
+        String fixedInterviewSpot
 ) {
     /** application·result는 없으면 null */
     public static ApplicantSummaryResponse of(Applicant applicant, Application application, Result result,
@@ -73,6 +79,8 @@ public record ApplicantSummaryResponse(
                 ApplicantSubmitStatus.of(application, applyEndAt, now),
                 application == null ? null : application.getSubmitAt(),
                 result == null ? null : result.getDocumentResult(),
-                result == null ? null : result.getFinalResult());
+                result == null ? null : result.getFinalResult(),
+                result == null ? null : result.getFixedInterviewDate(),
+                result == null ? null : result.getFixedInterviewSpot());
     }
 }

@@ -134,7 +134,7 @@ public class S3Uploader {
     }
 
     /**
-     * 리사이징 대상 도메인(UploadDomain.resizable=true) + 지원 포맷(jpg/jpeg/png)인 경우에만 리사이징한다.
+     * 리사이징 대상 도메인(UploadDomain.resizable=true) + 지원 포맷(jpg/jpeg/png/webp)인 경우에만 리사이징한다.
      * 원본이 이미 MAX_DIMENSION보다 작으면 리사이징을 건너뛰고 원본을 그대로 사용한다 - 절대 확대(업스케일)하지 않는다.
      * <p>
      * 메모리 최적화 1: ImageIO.read()로 픽셀을 100% 디코딩하는 대신, 먼저 헤더에서 가로/세로만 읽어

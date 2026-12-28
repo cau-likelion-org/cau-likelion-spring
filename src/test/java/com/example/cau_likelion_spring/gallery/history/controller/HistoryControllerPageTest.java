@@ -62,17 +62,17 @@ class HistoryControllerPageTest {
 
     @Test
     void page와_size를_생략하면_1페이지_32개로_조회한다() throws Exception {
-        given(historyService.getList(any())).willReturn(new PageResponse<>(List.of(), 1, 32, 0, 0, false));
+        given(historyService.getList(any(), any())).willReturn(new PageResponse<>(List.of(), 1, 32, 0, 0, false));
 
         mockMvc.perform(get("/api/gallery/histories"))
                 .andExpect(status().isOk());
 
-        verify(historyService).getList(PageRequest.of(0, 32));
+        verify(historyService).getList(null, PageRequest.of(0, 32));
     }
 
     @Test
     void 요청한_페이지를_0부터_시작하는_번호로_바꿔_조회하고_페이지_정보를_함께_응답한다() throws Exception {
-        given(historyService.getList(any())).willReturn(new PageResponse<>(List.of(), 2, 5, 12, 3, true));
+        given(historyService.getList(any(), any())).willReturn(new PageResponse<>(List.of(), 2, 5, 12, 3, true));
 
         mockMvc.perform(get("/api/gallery/histories").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk())
@@ -83,7 +83,17 @@ class HistoryControllerPageTest {
                 .andExpect(jsonPath("$.totalPages").value(3))
                 .andExpect(jsonPath("$.hasNext").value(true));
 
-        verify(historyService).getList(PageRequest.of(1, 5));
+        verify(historyService).getList(null, PageRequest.of(1, 5));
+    }
+
+    @Test
+    void 기수_번호로_거르면_그_값을_서비스에_넘긴다() throws Exception {
+        given(historyService.getList(any(), any())).willReturn(new PageResponse<>(List.of(), 1, 32, 0, 0, false));
+
+        mockMvc.perform(get("/api/gallery/histories").param("generationNumber", "13"))
+                .andExpect(status().isOk());
+
+        verify(historyService).getList(13, PageRequest.of(0, 32));
     }
 
     @ParameterizedTest

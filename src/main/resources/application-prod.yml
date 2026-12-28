@@ -28,7 +28,7 @@ spring:
           auth: true
           starttls:
             enable: true
-  # S3 (spring-cloud-aws-starter-s3 3.4.0 기준 실제 프로퍼티 prefix. 기존 cloud.aws.*는 잘못된 prefix였어서 수정함)
+  # S3 (Spring Cloud AWS의 실제 프로퍼티 prefix는 spring.cloud.aws.*. 기존 cloud.aws.*는 잘못된 prefix였어서 수정함)
   cloud:
     aws:
       credentials:
@@ -52,7 +52,7 @@ google:
   client-id: ${GOOGLE_CLIENT_ID}
 
 app:
-  # 실제 배포된 프론트 도메인으로 교체 필요 (CORS 허용 출처)
+  # CORS 허용 출처 (FRONTEND_BASE_URL 환경변수, 쉼표로 여러 개 지정 가능)
   frontend-base-url: ${FRONTEND_BASE_URL}
   # 버킷 이름은 Spring Cloud AWS 자체 프로퍼티가 아니라서 앱 커스텀 설정으로 둠
   s3:

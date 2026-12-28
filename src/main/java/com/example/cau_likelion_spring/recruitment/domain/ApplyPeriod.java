@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
@@ -17,6 +18,9 @@ import java.time.LocalDateTime;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ApplyPeriod {
+
+    /** 마감 후 지각 제출을 받아 주는 시간 (이후에는 제출 불가) */
+    public static final Duration LATE_SUBMIT_GRACE = Duration.ofHours(1);
 
     /** 접수 시작 일시 (비어 있으면 공고 등록 전) */
     @Column(name = "apply_start_at")
@@ -47,5 +51,10 @@ public class ApplyPeriod {
     /** 지금이 접수 기간인지 (시작·마감 모두 포함, 일정이 비어 있으면 접수 기간 아님) */
     public boolean isOpen(LocalDateTime now) {
         return isStarted(now) && endAt != null && !now.isAfter(endAt);
+    }
+
+    /** 지금이 지각 제출 가능 시간인지 (마감 직후 ~ 마감 + LATE_SUBMIT_GRACE, 끝 시각 포함) */
+    public boolean isInLateSubmitWindow(LocalDateTime now) {
+        return endAt != null && now.isAfter(endAt) && !now.isAfter(endAt.plus(LATE_SUBMIT_GRACE));
     }
 }

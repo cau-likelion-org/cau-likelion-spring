@@ -10,9 +10,10 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * 접수 마감 시점 통계 스냅샷 (지표 1개 = 1행).
+ * 회차 통계 스냅샷 (지표 1개 = 1행).
  * 지원 데이터를 파기해도 회차별 통계를 보여주기 위해 개인을 식별할 수 없는 집계만 보관한다.
- * basisApplyEndAt이 현재 Round.applyPeriod.endAt과 다르면(마감 연장) 해당 회차 행을 지우고 다시 만든다.
+ * 결과 확인 종료 후 대시보드를 처음 조회할 때나 지원 데이터 파기 직전에 회차당 한 번만 만들고,
+ * 이후에는 다시 만들거나 덮어쓰지 않는다 (StatsSnapshotService 참고).
  */
 @Entity
 @Table(name = "recruitment_stats_snapshot")
@@ -50,7 +51,7 @@ public class StatsSnapshot extends BaseTimeEntity {
     @Column(name = "metric_value")
     private Double value;
 
-    /** 집계 기준 마감 시각 */
+    /** 집계 당시 회차의 서류 접수 마감 시각 (기록용) */
     private LocalDateTime basisApplyEndAt;
 
     @Builder

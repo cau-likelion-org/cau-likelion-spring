@@ -52,7 +52,8 @@ public class ApplicantAdminController {
     private final ApplicantCsvExportService applicantCsvExportService;
 
     @Operation(summary = "전체 지원자 조회 (백오피스)",
-            description = "회차에 가입한 지원자 전체를 가입 순으로 반환합니다 (지원서를 아직 내지 않은 계정 포함). "
+            description = "회차에 가입한 지원자 전체를 반환합니다 (지원서를 아직 내지 않은 계정 포함). "
+                    + "순서는 제출한 지원자(지각 제출 포함)를 제출 일시 최신순으로 먼저, 제출하지 않은 계정(작성 중·미제출)을 그 아래 가입 최신순입니다. "
                     + "roundId를 생략하면 현재 회차이고, 지난 회차 id를 넣으면 그 회차 지원자를 조회합니다(없는 회차면 404). "
                     + "지난 회차는 보관 기간이 지난 지원자가 파기되어 있을 수 있습니다"
                     + "(불합격자·미제출자는 최종 결과 공개 일시 + 3개월, 합격자는 활동 연도 12월 31일까지 보관). "
@@ -63,8 +64,9 @@ public class ApplicantAdminController {
                     + "결과는 입력 전이면 null입니다. "
                     + "필터·검색은 모두 선택이며, 한 파라미터에 쉼표로 여러 값을 넣으면 하나라도 맞으면 통과(OR), "
                     + "파라미터끼리는 모두 맞아야 통과(AND)합니다. "
-                    + "결과 필터(result)는 서류 탈락·서류 합격·최종 탈락·최종 합격 4가지이고, 서류 합격에는 최종 결과가 나온 지원자도 포함됩니다"
-                    + "(미입력은 어느 값에도 해당하지 않음). "
+                    + "결과 필터(result)는 서류 탈락·서류 합격·최종 탈락·최종 합격·서류 결과 미입력·면접 결과 미입력 6가지이고, "
+                    + "서류 합격에는 최종 결과가 나온 지원자도 포함됩니다. 면접 결과 미입력은 서류 합격자 중 면접 결과가 없는 지원자이고, "
+                    + "서류 결과 미입력에는 지원서를 내지 않은 계정도 해당하므로 결과 입력 화면에서는 submitStatus=SUBMITTED,LATE_SUBMITTED와 함께 씁니다. "
                     + "예) ?submitStatus=SUBMITTED,LATE_SUBMITTED&roundPartId=2&result=DOCUMENT_PASS&keyword=홍길 "
                     + "필터를 적용한 결과를 page·size로 나눠 응답합니다 (기본 1페이지, 10개). "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
@@ -76,7 +78,8 @@ public class ApplicantAdminController {
             @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
             @RequestParam(name = "roundPartId", required = false) List<Long> roundPartIds,
             @Parameter(description = "결과 (DOCUMENT_FAIL=서류 탈락, DOCUMENT_PASS=서류 합격(최종 결과가 나온 지원자 포함), "
-                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격)")
+                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격, DOCUMENT_NOT_ENTERED=서류 결과 미입력, "
+                    + "FINAL_NOT_ENTERED=면접 결과 미입력(서류 합격자 중))")
             @RequestParam(name = "result", required = false) List<ApplicantResultFilter> results,
             @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
             @RequestParam(required = false) String keyword,
@@ -94,10 +97,10 @@ public class ApplicantAdminController {
             description = "지원서를 낸 지원자(정상 제출·지각 제출)의 지원서 전체를 CSV 파일로 내려줍니다 (평가용 노션 이관). "
                     + "필터·검색 파라미터와 roundId는 전체 지원자 조회 API와 같고, 목록 필터를 건 상태 그대로 해당 지원자만 받을 수 있습니다 "
                     + "(작성 중·미제출 지원자는 지원서가 없어 제외). 파일 1개, 지원자 1명 = 1행, 첫 행은 열 이름이며 행 순서는 목록과 같습니다. "
-                    + "열: 이름·전화번호·이메일·학번·학과·학년·이수 학기·학적·지원 경로·지원 파트·포탈 캡처 파일(URL)·제출 일시·제출 상태·"
+                    + "열: 이름·전화번호·이메일·학번·학과·학년·이수 학기·학적·지원 경로·지원 파트·포탈 캡처 파일(S3 키)·제출 일시·제출 상태·"
                     + "면접 가능 시간·확정 면접 일시·확정 면접 장소·서류 결과·면접 결과, 이어서 2단계 문항 열. "
                     + "2단계 문항 열은 roundPartId 필터가 있으면 그 파트들, 없으면 전체 파트의 문항이며 \"[파트] 질문\" 형식이고, "
-                    + "다른 파트 문항 칸은 빈칸입니다. 객관식은 보기 내용, 파일 문항은 파일 URL입니다. "
+                    + "다른 파트 문항 칸은 빈칸입니다. 객관식은 보기 내용, 파일 문항은 파일의 S3 키입니다(열람 링크 아님). "
                     + "UTF-8(BOM) 인코딩이고 노션 CSV 가져오기·엑셀과 호환됩니다. 파일명은 Content-Disposition의 filename*에 \"14기_지원서_20270310.csv\", "
                     + "filename(한글 미지원 클라이언트용)에 \"applications_14_20270310.csv\" 형식으로 담깁니다. "
                     + "ADMIN/PRESIDENT 권한이 필요합니다.")
@@ -109,7 +112,8 @@ public class ApplicantAdminController {
             @Parameter(description = "지원 파트 id (파트·정원 조회 API의 roundPartId)")
             @RequestParam(name = "roundPartId", required = false) List<Long> roundPartIds,
             @Parameter(description = "결과 (DOCUMENT_FAIL=서류 탈락, DOCUMENT_PASS=서류 합격(최종 결과가 나온 지원자 포함), "
-                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격)")
+                    + "FINAL_FAIL=최종 탈락, FINAL_PASS=최종 합격, DOCUMENT_NOT_ENTERED=서류 결과 미입력, "
+                    + "FINAL_NOT_ENTERED=면접 결과 미입력(서류 합격자 중))")
             @RequestParam(name = "result", required = false) List<ApplicantResultFilter> results,
             @Parameter(description = "이름 또는 학번 검색어 (포함 검색)")
             @RequestParam(required = false) String keyword,

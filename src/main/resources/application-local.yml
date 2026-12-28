@@ -20,7 +20,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: ${MAIL_USERNAME:puang@likelion.org}
-    # 앱 비밀번호 발급 전이라 비워둠 - 없으면 메일 발송 기능만 동작 안 함
+    # 기본값은 비워둠 - .env에 MAIL_PASSWORD(Gmail 앱 비밀번호)가 없으면 메일 발송 기능만 동작 안 함
     password: ${MAIL_PASSWORD:}
     properties:
       mail:
@@ -64,7 +64,7 @@ attendance:
   session-start-hour: 19
   check-close-hour: 22
   late-grace-minutes: 5
-  # check-close-hour를 바꾸면 이 cron도 같이 맞춰서 바꿔야 함 (분 시 * * 요일) - 체크 마감 시각에 맞춰 그때까지 미체크(BEFORE)인 인원을 무단결석 처리
+  # check-close-hour를 바꾸면 이 cron도 같이 맞춰서 바꿔야 함 (초 분 시 일 월 요일) - 체크 마감 시각에 맞춰 그때까지 미체크(BEFORE)인 인원을 무단결석 처리
   absence-check-cron: "0 0 22 * * WED"
 
 recruitment:

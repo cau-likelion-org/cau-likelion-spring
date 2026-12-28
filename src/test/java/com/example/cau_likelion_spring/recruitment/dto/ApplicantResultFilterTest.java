@@ -9,8 +9,10 @@ import java.util.List;
 import static com.example.cau_likelion_spring.recruitment.domain.ApplicationResult.FAIL;
 import static com.example.cau_likelion_spring.recruitment.domain.ApplicationResult.PASS;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.DOCUMENT_FAIL;
+import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.DOCUMENT_NOT_ENTERED;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.DOCUMENT_PASS;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.FINAL_FAIL;
+import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.FINAL_NOT_ENTERED;
 import static com.example.cau_likelion_spring.recruitment.dto.ApplicantResultFilter.FINAL_PASS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,8 +24,8 @@ class ApplicantResultFilterTest {
     }
 
     @Test
-    void 서류만_합격하고_최종_결과가_없으면_서류_합격만() {
-        assertThat(matching(PASS, null)).containsExactly(DOCUMENT_PASS);
+    void 서류만_합격하고_최종_결과가_없으면_서류_합격과_면접_결과_미입력() {
+        assertThat(matching(PASS, null)).containsExactlyInAnyOrder(DOCUMENT_PASS, FINAL_NOT_ENTERED);
     }
 
     @Test
@@ -37,8 +39,8 @@ class ApplicantResultFilterTest {
     }
 
     @Test
-    void 서류_미입력은_어디에도_해당하지_않는다() {
-        assertThat(matching(null, null)).isEmpty();
+    void 서류_결과가_없으면_서류_결과_미입력만() {
+        assertThat(matching(null, null)).containsExactly(DOCUMENT_NOT_ENTERED);
     }
 
     private static List<ApplicantResultFilter> matching(ApplicationResult documentResult, ApplicationResult finalResult) {

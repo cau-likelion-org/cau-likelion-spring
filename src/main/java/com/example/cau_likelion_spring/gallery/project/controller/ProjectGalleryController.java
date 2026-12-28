@@ -43,14 +43,14 @@ public class ProjectGalleryController {
         return ResponseEntity.ok(projectGalleryService.getDetail(id));
     }
 
-    @Operation(summary = "프로젝트 게시물 등록", description = "새 프로젝트 게시물을 등록합니다. 운영진/admin만 가능합니다. "
+    @Operation(summary = "프로젝트 게시물 등록", description = "새 프로젝트 게시물을 등록합니다. STAFF/ADMIN/PRESIDENT만 가능합니다. "
             + "thumbnailUrl/imageUrls는 POST /api/files/PROJECT로 미리 업로드한 URL을 담아 보냅니다(imageUrls는 최소 1장, 최대 10장).")
     @PostMapping
     public ResponseEntity<ProjectGalleryDetailResponse> create(@RequestBody @Valid ProjectGalleryCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(projectGalleryService.create(request));
     }
 
-    @Operation(summary = "프로젝트 게시물 수정", description = "등록된 프로젝트 게시물을 수정합니다. 운영진/admin만 가능합니다. "
+    @Operation(summary = "프로젝트 게시물 수정", description = "등록된 프로젝트 게시물을 수정합니다. STAFF/ADMIN/PRESIDENT만 가능합니다. "
             + "thumbnailUrl을 생략하면 기존 값을 유지합니다. imageUrls를 생략하면 기존 이미지를 유지하고, "
             + "값을 보내면(기존에 유지할 URL + POST /api/files/PROJECT로 새로 업로드한 URL) 그 목록으로 전체 교체합니다.")
     @PutMapping("/{id}")
@@ -60,7 +60,7 @@ public class ProjectGalleryController {
         return ResponseEntity.ok(projectGalleryService.update(id, request));
     }
 
-    @Operation(summary = "프로젝트 게시물 삭제", description = "등록된 프로젝트 게시물을 삭제합니다. 운영진/admin만 가능합니다.")
+    @Operation(summary = "프로젝트 게시물 삭제", description = "등록된 프로젝트 게시물을 삭제합니다. STAFF/ADMIN/PRESIDENT만 가능합니다.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @Parameter(description = "프로젝트 게시물 ID") @PathVariable Long id) {

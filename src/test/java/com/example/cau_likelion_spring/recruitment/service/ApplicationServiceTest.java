@@ -1,11 +1,14 @@
 package com.example.cau_likelion_spring.recruitment.service;
 
+import com.example.cau_likelion_spring.global.exception.CustomException;
+import com.example.cau_likelion_spring.global.exception.ErrorCode;
 import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.recruitment.domain.Applicant;
 import com.example.cau_likelion_spring.recruitment.domain.Application;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
 import com.example.cau_likelion_spring.recruitment.dto.MyApplicationResponse;
+import com.example.cau_likelion_spring.recruitment.dto.UploadUrlRequest;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantInterviewTimeRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicantRepository;
 import com.example.cau_likelion_spring.recruitment.repository.ApplicationRepository;
@@ -22,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,6 +60,9 @@ class ApplicationServiceTest {
 
     @Mock
     private S3Uploader s3Uploader;
+
+    @Mock
+    private UploadRateLimiter uploadRateLimiter;
 
     @InjectMocks
     private ApplicationService applicationService;
@@ -109,6 +116,21 @@ class ApplicationServiceTest {
 
         assertThat(response.isSubmitted()).isFalse();
         assertThat(response.isApplyOpen()).isFalse();
+    }
+
+    @Test
+    void 마감_1시간이_지나면_마감_전에_폼에_들어온_지원자도_제출할_수_없다() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime applyEndAt = now.minusHours(1).minusMinutes(1);
+        Round round = Round.builder().applyStartAt(now.minusDays(7)).applyEndAt(applyEndAt).build();
+        Applicant applicant = Applicant.builder()
+                .round(round).email("applicant@cau.ac.kr").formEnteredAt(applyEndAt.minusMinutes(10)).build();
+        given(applicantRepository.findById(7L)).willReturn(Optional.of(applicant));
+        given(currentRoundFinder.find()).willReturn(round);
+
+        assertThatThrownBy(() -> applicationService.createUploadUrl(7L, new UploadUrlRequest()))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD);
     }
 
     private Applicant givenApplicant(Round round) {

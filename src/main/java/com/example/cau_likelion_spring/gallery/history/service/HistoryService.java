@@ -15,6 +15,7 @@ import com.example.cau_likelion_spring.global.util.S3Uploader;
 import com.example.cau_likelion_spring.organization.domain.Generation;
 import com.example.cau_likelion_spring.organization.repository.GenerationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -32,9 +33,11 @@ public class HistoryService {
     private final GenerationRepository generationRepository;
     private final S3Uploader s3Uploader;
 
-    public PageResponse<HistoryListResponse> getList(Pageable pageable) {
-        return PageResponse.from(historyRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc(pageable),
-                HistoryListResponse::from);
+    public PageResponse<HistoryListResponse> getList(Integer generationNumber, Pageable pageable) {
+        Page<History> histories = (generationNumber != null)
+                ? historyRepository.findByGeneration_NumberOrderByStartDateDescTitleAsc(generationNumber, pageable)
+                : historyRepository.findAllByOrderByGeneration_NumberDescStartDateDescTitleAsc(pageable);
+        return PageResponse.from(histories, HistoryListResponse::from);
     }
 
     public HistoryDetailResponse getDetail(Long id) {

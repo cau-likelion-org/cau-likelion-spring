@@ -41,8 +41,8 @@ public class RoundPartService {
     private final CurrentRoundFinder currentRoundFinder;
 
     /** 현재 회차 기수의 파트 목록과 등록된 정원을 함께 조회한다 (정원 미등록 파트는 null) */
-    public RoundPartHeadCountResponse getHeadCounts() {
-        Round round = currentRoundFinder.find();
+    public RoundPartHeadCountResponse getHeadCounts(Long roundId) {
+        Round round = currentRoundFinder.findOrCurrent(roundId);
         return buildResponse(round, findGeneration(round));
     }
 

@@ -107,7 +107,7 @@ class ApplicantCsvExportServiceTest {
                 summary(kim, kimApplication, ApplicantSubmitStatus.SUBMITTED, ApplicationResult.PASS, ApplicationResult.FAIL),
                 summary(lee, leeApplication, ApplicantSubmitStatus.LATE_SUBMITTED, null, null),
                 new ApplicantSummaryResponse(3L, null, writing.getName(), null, null, null, null,
-                        writing.getEmail(), writing.getPhone(), ApplicantSubmitStatus.IN_PROGRESS, null, null, null)));
+                        writing.getEmail(), writing.getPhone(), ApplicantSubmitStatus.IN_PROGRESS, null, null, null, null, null)));
         given(applicationRepository.findAllByRoundPart_Round(round)).willReturn(List.of(kimApplication, leeApplication));
         given(roundPartRepository.findAllByRoundOrderByIdAsc(round)).willReturn(List.of(backend, frontend));
         given(partQuestionLoader.load(backend)).willReturn(List.of(
@@ -232,7 +232,7 @@ class ApplicantCsvExportServiceTest {
         return new ApplicantSummaryResponse(applicant.getId(), application.getId(), applicant.getName(),
                 application.getStudentNumber(), application.getDepartment(), application.getRoundPart().getId(),
                 application.getRoundPart().getPart(), applicant.getEmail(), applicant.getPhone(), status,
-                application.getSubmitAt(), documentResult, finalResult);
+                application.getSubmitAt(), documentResult, finalResult, null, null);
     }
 
     private InterviewQuestion question(Long id, RoundPart roundPart, QuestionType type) {

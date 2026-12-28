@@ -327,7 +327,8 @@ public class ApplicationService {
 
     /**
      * 접수 시작 전이면 차단, 마감 전이면 정상 제출,
-     * 마감 후라도 폼 진입 시각이 마감 전이면 지각 제출로 허용한다 (7.4.3).
+     * 마감 후 1시간까지는 폼 진입 시각이 마감 전인 지원자만 지각 제출로 허용하고,
+     * 그 뒤로는 아무도 제출할 수 없다 (7.4.3).
      */
     private void validateSubmitTime(Round round, Applicant applicant, LocalDateTime now) {
         if (round.isInApplyPeriod(now)) {
@@ -338,6 +339,9 @@ public class ApplicationService {
             throw new CustomException(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD);
         }
         // 여기부터는 마감 후
+        if (!round.getApplyPeriod().isInLateSubmitWindow(now)) {
+            throw new CustomException(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD, "서류 접수 기간이 종료되었습니다.");
+        }
         LocalDateTime formEnteredAt = applicant.getFormEnteredAt();
         if (formEnteredAt == null || formEnteredAt.isAfter(applyEndAt)) {
             throw new CustomException(ErrorCode.RECRUITMENT_NOT_IN_APPLY_PERIOD, "서류 접수 기간이 종료되었습니다.");

@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 
@@ -75,5 +76,10 @@ public class Result extends BaseTimeEntity {
 
     public boolean isDocumentPassed() {
         return documentResult == ApplicationResult.PASS;
+    }
+
+    /** 확정 면접 일시·장소가 모두 입력됐는지 (결과 공개 조건·notEnteredCount와 같은 기준) */
+    public boolean isInterviewScheduleEntered() {
+        return fixedInterviewDate != null && StringUtils.hasText(fixedInterviewSpot);
     }
 }

@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 
@@ -57,9 +58,19 @@ public class Result extends BaseTimeEntity {
         this.fixedInterviewSpot = fixedInterviewSpot;
     }
 
-    /** 서류 결과 변경 (이력 미보관, 덮어쓰기) */
+    /**
+     * 서류 결과 변경 (이력 미보관, 덮어쓰기).
+     * 합격이 아니게 되면 서류 합격자에게만 있는 면접 결과·확정 면접 일정을 함께 비운다.
+     * 남겨 두면 다시 합격으로 바꿨을 때 예전 일정이 담긴 합격 안내가 바로 보이고,
+     * 최종 합격·탈락 필터와 대시보드 집계, 파기 대상 분류(최종 합격자는 더 오래 보관)에 서류 불합격자가 섞인다.
+     */
     public void changeDocumentResult(ApplicationResult documentResult) {
         this.documentResult = documentResult;
+        if (documentResult != ApplicationResult.PASS) {
+            this.finalResult = null;
+            this.fixedInterviewDate = null;
+            this.fixedInterviewSpot = null;
+        }
     }
 
     /** 면접(최종) 결과 변경 (이력 미보관, 덮어쓰기) */
@@ -75,5 +86,10 @@ public class Result extends BaseTimeEntity {
 
     public boolean isDocumentPassed() {
         return documentResult == ApplicationResult.PASS;
+    }
+
+    /** 확정 면접 일시·장소가 모두 입력됐는지 (결과 공개 조건·notEnteredCount와 같은 기준) */
+    public boolean isInterviewScheduleEntered() {
+        return fixedInterviewDate != null && StringUtils.hasText(fixedInterviewSpot);
     }
 }

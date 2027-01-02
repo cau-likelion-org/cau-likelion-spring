@@ -6,6 +6,7 @@ import com.example.cau_likelion_spring.recruitment.domain.ApplicationResult;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewAnswer;
 import com.example.cau_likelion_spring.recruitment.domain.InterviewTime;
 import com.example.cau_likelion_spring.recruitment.domain.Options;
+import com.example.cau_likelion_spring.recruitment.domain.QuestionType;
 import com.example.cau_likelion_spring.recruitment.domain.Result;
 import com.example.cau_likelion_spring.recruitment.domain.Round;
 import com.example.cau_likelion_spring.recruitment.domain.RoundPart;
@@ -73,6 +74,7 @@ public class ApplicantCsvExportService {
     private final ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
     private final RoundPartRepository roundPartRepository;
     private final PartQuestionLoader partQuestionLoader;
+    private final RecruitmentFileStorage recruitmentFileStorage;
 
     public CsvFile export(ApplicantSearchCondition condition, Long roundId) {
         Round round = currentRoundFinder.findOrCurrent(roundId);
@@ -128,7 +130,7 @@ public class ApplicantCsvExportService {
                 application.getEnrollment() == null ? null : application.getEnrollment().getLabel(),
                 application.getSource() == null ? null : application.getSource().getLabel(),
                 summary.part(),
-                application.getCapInfo(),
+                toFileLink(application.getCapInfo()),
                 format(application.getSubmitAt()),
                 summary.submitStatus() == null ? null : summary.submitStatus().getLabel(),
                 interviewTimes,
@@ -140,9 +142,12 @@ public class ApplicantCsvExportService {
         Long roundPartId = application.getRoundPart() == null ? null : application.getRoundPart().getId();
         for (QuestionColumn column : questionColumns) {
             // 다른 파트 문항은 빈칸
-            cells.add(column.roundPartId().equals(roundPartId)
-                    ? column.toCell(answerByQuestionId.get(column.questionId()))
-                    : null);
+            if (!column.roundPartId().equals(roundPartId)) {
+                cells.add(null);
+                continue;
+            }
+            String answer = answerByQuestionId.get(column.questionId());
+            cells.add(column.file() ? toFileLink(answer) : column.toCell(answer));
         }
         return cells;
     }
@@ -237,6 +242,18 @@ public class ApplicantCsvExportService {
         return phone.substring(0, 3) + "-" + phone.substring(3, middleEnd) + "-" + phone.substring(middleEnd);
     }
 
+    /**
+     * 업로드 파일(포탈 캡처, 파일 문항 답변)은 저장된 S3 키 대신 눌러서 바로 열 수 있는 열람 주소로 넣는다.
+     * 버킷이 비공개라 키만으로는 열 수 없다. 주소는 CSV_VIEW_URL_TTL(7일) 뒤 만료된다.
+     * 리크루팅 파일 키가 아닌 값(예전 데이터 등)은 그대로 둔다.
+     */
+    private String toFileLink(String value) {
+        if (!recruitmentFileStorage.isRecruitmentKey(value)) {
+            return value;
+        }
+        return recruitmentFileStorage.createViewUrl(value, RecruitmentFileStorage.CSV_VIEW_URL_TTL).toString();
+    }
+
     private static String format(LocalDateTime dateTime) {
         return dateTime == null ? null : dateTime.format(DATE_TIME);
     }
@@ -251,7 +268,7 @@ public class ApplicantCsvExportService {
 
     /** 2단계 문항 열 하나 */
     private record QuestionColumn(Long roundPartId, Long questionId, String header, List<Options> choices,
-                                  boolean choice) {
+                                  boolean choice, boolean file) {
 
         static QuestionColumn of(RoundPart roundPart, PartQuestion partQuestion) {
             String question = partQuestion.isChoice()
@@ -260,7 +277,7 @@ public class ApplicantCsvExportService {
             // 열 이름은 한 줄로 (질문에 줄바꿈이 있으면 노션 속성명이 깨지므로 공백으로)
             String header = "[" + roundPart.getPart() + "] " + (question == null ? "" : question.strip().replaceAll("\\s+", " "));
             return new QuestionColumn(roundPart.getId(), partQuestion.question().getId(), header,
-                    partQuestion.choices(), partQuestion.isChoice());
+                    partQuestion.choices(), partQuestion.isChoice(), partQuestion.type() == QuestionType.FILE);
         }
 
         /** 객관식은 저장된 보기 id("21,23")를 보기 내용으로 풀어 쉼표로 잇는다 (지금 문항에 없는 id는 건너뜀) */

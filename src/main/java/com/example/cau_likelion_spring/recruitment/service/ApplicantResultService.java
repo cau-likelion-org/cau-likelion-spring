@@ -31,6 +31,8 @@ import java.util.Optional;
  * 1. 이번 회차에 제출한 지원서가 없으면 NOT_SUBMITTED
  * 2. 결과 확인 종료일이 지났으면 CHECK_PERIOD_ENDED (종료일은 최종 결과 예약 때 정해지고, 그 전에는 판정하지 않는다)
  * 3. 서류: 공개 전이거나 미입력이면 EVALUATING, 불합격이면 서류 불합격 문구 (최종 조회여도 여기서 끝)
+ *    서류 합격이어도 면접 정보(일시·장소)가 없으면 저장될 때까지 서류 불합격 문구를 보여준다
+ *    (공개 후 불합격 → 합격으로 바꾼 지원자에게 빈 면접 정보가 담긴 합격 안내가 나가지 않게, 저장된 결과는 그대로)
  * 4. 최종: 공개 전이거나 미입력이면 EVALUATING, 합격·불합격이면 최종 문구
  *
  * 조회할 때마다 DB에서 계산하므로 공개 후 결과·면접 정보·문구를 수정하면 바로 반영된다.
@@ -79,7 +81,7 @@ public class ApplicantResultService {
                 || result == null || result.getDocumentResult() == null) {
             return ApplicantResultResponse.fixed(Stage.DOCUMENT, round, Status.EVALUATING);
         }
-        if (result.getDocumentResult() == ApplicationResult.FAIL) {
+        if (result.getDocumentResult() == ApplicationResult.FAIL || !result.isInterviewScheduleEntered()) {
             return rendered(Stage.DOCUMENT, Status.FAIL, ResultTemplateType.DOCUMENT_FAIL, round, applicant, result);
         }
         if (requestedStage == Stage.DOCUMENT) {

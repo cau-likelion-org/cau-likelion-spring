@@ -48,6 +48,12 @@ public record RoundNoticeResponse(
         @Schema(description = "결과 확인 종료일시 (최종 결과 공개 예약 때 설정, 예약 전이면 null). "
                 + "이 시각이 지나면 지원하기 페이지의 [최종 결과 확인하기] 버튼을 [다음 기수 모집 알림받기]로 바꾼다")
         LocalDateTime resultCheckEndAt,
+        @Schema(description = "서류 결과 실제 공개 일시 (서류 결과 공개 예약 때 설정, 예약 전이면 null). "
+                + "공고 안내용 documentResultAt과 다를 수 있으며, 이 시각이 지나야 지원자가 서류 결과를 볼 수 있다")
+        LocalDateTime documentResultPublishAt,
+        @Schema(description = "최종 결과 실제 공개 일시 (최종 결과 공개 예약 때 설정, 예약 전이면 null). "
+                + "공고 안내용 finalResultAt과 다를 수 있으며, 이 시각이 지나야 지원자가 최종 결과를 볼 수 있다")
+        LocalDateTime finalResultPublishAt,
         @Schema(description = "OT 일정 노출 여부")
         boolean otVisible,
         @Schema(description = "OT 일시 (노출하지 않으면 null일 수 있음)")
@@ -72,6 +78,8 @@ public record RoundNoticeResponse(
                 round.getNoticeSchedule().isFinalResultVisible(),
                 round.getNoticeSchedule().getFinalResultAt(),
                 round.getResultPublication().getResultCheckEndAt(),
+                round.getResultPublication().getDocumentPublishAt(),
+                round.getResultPublication().getFinalPublishAt(),
                 round.getNoticeSchedule().isOtVisible(),
                 round.getNoticeSchedule().getOtAt(),
                 faqs.stream().map(RoundFaqResponse::from).toList()

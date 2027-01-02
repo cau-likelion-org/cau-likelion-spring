@@ -59,6 +59,13 @@ public class RecruitmentFileStorage {
     /** 열람 출입증 유효 시간 (운영진용) */
     public static final Duration VIEW_URL_TTL = Duration.ofMinutes(10);
 
+    /**
+     * 지원자 CSV에 넣는 열람 주소 유효 시간 (S3 서명 주소의 최대치 7일).
+     * CSV는 내려받은 뒤 한참 있다가 열기도 해서 길게 둔다. 이 기간에는 링크만 있으면 로그인 없이 열리고, 지나면 열리지 않는다.
+     * 장기 액세스 키(IAM 사용자)로 서명할 때만 7일이 보장된다 (임시 자격 증명이면 그 만료 시각에 먼저 끊긴다).
+     */
+    public static final Duration CSV_VIEW_URL_TTL = Duration.ofDays(7);
+
     private final S3Template s3Template;
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
@@ -195,6 +202,11 @@ public class RecruitmentFileStorage {
      * 브라우저에서 바로 열리고 저장할 때 원본 이름이 쓰인다. 이 값도 서명에 포함되어 바꿀 수 없다).
      */
     public URL createViewUrl(String key) {
+        return createViewUrl(key, VIEW_URL_TTL);
+    }
+
+    /** 유효 시간을 지정해 열람 주소를 만든다 (지원자 CSV는 CSV_VIEW_URL_TTL) */
+    public URL createViewUrl(String key, Duration ttl) {
         try {
             GetObjectRequest.Builder request = GetObjectRequest.builder().bucket(bucket).key(key);
             String fileName = fileNameOf(key);
@@ -202,7 +214,7 @@ public class RecruitmentFileStorage {
                 request.responseContentDisposition(inlineContentDisposition(fileName));
             }
             return s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
-                            .signatureDuration(VIEW_URL_TTL)
+                            .signatureDuration(ttl)
                             .getObjectRequest(request.build())
                             .build())
                     .url();

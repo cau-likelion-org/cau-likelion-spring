@@ -61,12 +61,17 @@ public class ResultAdminService {
     private final ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
     private final ApplicantRepository applicantRepository;
 
-    /** 요청한 지원서들의 서류 결과를 한 번에 저장한다. 하나라도 잘못된 id가 있으면 아무것도 저장하지 않는다 */
+    /**
+     * 요청한 지원서들의 서류 결과를 한 번에 저장한다. 하나라도 잘못된 id가 있으면 아무것도 저장하지 않는다.
+     * 불합격으로 바꾸면 면접 결과·확정 면접 일정도 함께 비워지므로(Result.changeDocumentResult),
+     * 면접 결과가 잠기는 최종 결과 공개 예약 중에도 수정할 수 없다.
+     */
     @Transactional
     public List<DocumentResultResponse> updateDocumentResults(DocumentResultRequest request) {
         List<Long> applicationIds = request.applicationIds();
         Round round = currentRoundFinder.find();
         validateDocumentNotReserved(round);
+        validateFinalNotReserved(round);
         List<Application> applications = findCurrentRoundApplications(round, applicationIds);
 
         Map<Long, Result> resultByApplicationId = resultRepository.findAllByApplicationIn(applications).stream()

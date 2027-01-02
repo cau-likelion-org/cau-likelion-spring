@@ -50,6 +50,8 @@ public class RoundNoticeController {
             description = "공고가 등록된 가장 최근 회차의 모집공고 일정과 FAQ(노출 순서대로)를 반환합니다. "
                     + "새 기수 회차가 만들어졌지만 공고가 아직 등록되지 않았으면 이전 기수 공고를 current=false로 반환합니다 "
                     + "(이때 모집 상태는 '모집 전'으로 처리). "
+                    + "서류·최종 결과의 실제 공개 일시(documentResultPublishAt, finalResultPublishAt)는 결과 공개 예약 때 정해지며 "
+                    + "예약 전이면 null입니다 (공고 안내용 documentResultAt, finalResultAt과 다를 수 있음). "
                     + "로그인 없이 조회할 수 있습니다. 공고가 한 번도 등록되지 않았으면 404입니다.")
     @GetMapping("/latest-notice")
     public ResponseEntity<RoundNoticeResponse> getLatestNotice() {

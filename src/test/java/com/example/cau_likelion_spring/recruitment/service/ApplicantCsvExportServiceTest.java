@@ -63,6 +63,7 @@ class ApplicantCsvExportServiceTest {
     @Mock private ApplicantInterviewTimeRepository applicantInterviewTimeRepository;
     @Mock private RoundPartRepository roundPartRepository;
     @Mock private PartQuestionLoader partQuestionLoader;
+    @Mock private RecruitmentFileStorage recruitmentFileStorage;
 
     @InjectMocks
     private ApplicantCsvExportService service;
@@ -159,6 +160,34 @@ class ApplicantCsvExportServiceTest {
         assertThat(leeRow.get(12)).isEqualTo("지각 제출");
         assertThat(leeRow.get(13)).isEmpty(); // 고른 면접 시간 없음
         assertThat(leeRow.subList(16, 21)).containsExactly("", "", "", "", "프론트 동기");
+    }
+
+    @Test
+    void 업로드_파일은_S3_키_대신_7일짜리_열람_주소로_넣는다() throws Exception {
+        String captureKey = "recruitment/1/1/uuid/cap.png";
+        String portfolioKey = "recruitment/1/2/uuid/portfolio.pdf";
+        ReflectionTestUtils.setField(kimApplication, "capInfo", captureKey);
+        InterviewQuestion frontendPortfolio = question(201L, frontend, QuestionType.FILE);
+        given(partQuestionLoader.load(frontend)).willReturn(List.of(
+                new PartQuestion(frontendMotivation, script(frontendMotivation, "지원 동기"), null, List.of()),
+                new PartQuestion(frontendPortfolio, script(frontendPortfolio, "포트폴리오"), null, List.of())));
+        given(interviewAnswerRepository.findAllByApplicationIn(anyList())).willReturn(List.of(
+                answer(frontendMotivation, leeApplication, "프론트 동기"),
+                answer(frontendPortfolio, leeApplication, portfolioKey)));
+        given(recruitmentFileStorage.isRecruitmentKey(captureKey)).willReturn(true);
+        given(recruitmentFileStorage.isRecruitmentKey(portfolioKey)).willReturn(true);
+        given(recruitmentFileStorage.createViewUrl(captureKey, RecruitmentFileStorage.CSV_VIEW_URL_TTL))
+                .willReturn(new java.net.URL("https://s3.example/cap.png?X-Amz-Expires=604800"));
+        given(recruitmentFileStorage.createViewUrl(portfolioKey, RecruitmentFileStorage.CSV_VIEW_URL_TTL))
+                .willReturn(new java.net.URL("https://s3.example/portfolio.pdf?X-Amz-Expires=604800"));
+
+        List<List<String>> csv = parse(service.export(NO_FILTER, null).content());
+
+        assertThat(csv.get(0)).endsWith("[프론트엔드] 지원 동기", "[프론트엔드] 포트폴리오");
+        assertThat(csv.get(1).get(10)).isEqualTo("https://s3.example/cap.png?X-Amz-Expires=604800");
+        assertThat(csv.get(2).get(10)).isEqualTo("https://bucket/cap.png"); // 리크루팅 키가 아닌 값은 그대로
+        assertThat(csv.get(2).get(21)).isEqualTo("https://s3.example/portfolio.pdf?X-Amz-Expires=604800");
+        assertThat(RecruitmentFileStorage.CSV_VIEW_URL_TTL).isEqualTo(java.time.Duration.ofDays(7));
     }
 
     @Test

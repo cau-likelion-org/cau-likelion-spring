@@ -99,6 +99,42 @@ class RoundNoticeServiceTest {
     }
 
     @Test
+    void 최근_공고_응답에_서류와_최종_결과의_실제_공개_일시를_내려준다() {
+        LocalDateTime documentPublishAt = DOCUMENT_RESULT.plusHours(1);
+        LocalDateTime finalPublishAt = FINAL_RESULT.plusDays(1);
+        Round round = Round.builder().applyStartAt(START).applyEndAt(DEADLINE).build();
+        ReflectionTestUtils.setField(round, "id", 1L);
+        round.updateNoticeSchedule(START, DEADLINE, DOCUMENT_RESULT, INTERVIEW_START, INTERVIEW_END, FINAL_RESULT, OT);
+        round.reserveDocumentResult(documentPublishAt);
+        round.reserveFinalResult(finalPublishAt, finalPublishAt.plusDays(3));
+        given(roundRepository.findTopByApplyPeriod_StartAtIsNotNullOrderByIdDesc()).willReturn(Optional.of(round));
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        RoundNoticeResponse response = service.getLatestNotice();
+
+        assertThat(response.documentResultPublishAt()).isEqualTo(documentPublishAt);
+        assertThat(response.finalResultPublishAt()).isEqualTo(finalPublishAt);
+        // 공고 안내용 날짜는 그대로
+        assertThat(response.documentResultAt()).isEqualTo(DOCUMENT_RESULT);
+        assertThat(response.finalResultAt()).isEqualTo(FINAL_RESULT);
+    }
+
+    @Test
+    void 결과_공개_예약_전이면_실제_공개_일시는_null이다() {
+        Round round = Round.builder().applyStartAt(START).applyEndAt(DEADLINE).build();
+        ReflectionTestUtils.setField(round, "id", 1L);
+        given(roundRepository.findTopByApplyPeriod_StartAtIsNotNullOrderByIdDesc()).willReturn(Optional.of(round));
+        given(currentRoundFinder.find()).willReturn(round);
+        given(roundFaqRepository.findAllByRoundOrderByDisplayOrderAsc(round)).willReturn(List.of());
+
+        RoundNoticeResponse response = service.getLatestNotice();
+
+        assertThat(response.documentResultPublishAt()).isNull();
+        assertThat(response.finalResultPublishAt()).isNull();
+    }
+
+    @Test
     void 기수가_연결되지_않은_회차면_기수는_null이다() {
         Round round = Round.builder().build();
         given(currentRoundFinder.find()).willReturn(round);
